@@ -192,3 +192,36 @@ reference's demand. The reference asks for flexion until ~95 ms. Whatever
 opens the free elbow at 30 ms is in the model's own dynamics, so the next
 measurement has to instrument the free-elbow run itself rather than the
 reference.
+
+## Design for the one-sided elbow actuators (not yet implemented)
+
+Two actuators on the elbow dof, each pulling only.
+
+| actuator | range | source |
+|---|---|---|
+| flexor | 0 to +61 N·m | Fleisig dissertation Table 2, peak elbow flexion torque during arm acceleration 61 ± 11 N·m |
+| extensor | 0 to −52 N·m | Holzbaur 2005 |
+
+Both are one-sided by construction: the flexor never pushes the elbow into
+extension and the extensor never pushes it into flexion. The net moment is
+`M_flex − M_ext`, so the dof can never be driven in a direction a muscle
+cannot pull.
+
+Activation is first order, `dA/dt = (A_cmd − A) / τ`, with τ = 20 ms. That
+time constant is a modelling choice for muscle activation, not a measured
+elbow value, and should be recorded as such.
+
+`A_cmd` uses only the current elbow angle and angular velocity — no reference
+lookahead, no "produce exactly what is needed":
+
+- flexor: `A_cmd = 1` while the elbow is extending (`qd < 0`), `0` while it
+  is flexing.
+- extensor: `A_cmd = 1` while the elbow is flexing (`qd > 0`), `0` while it
+  is extending.
+
+With the 20 ms lag this is a damped, lagging response rather than an ideal
+controller, which is the point: it cannot hold the elbow at a prescribed
+angle, only resist its motion. The reference elbow curve stays a comparison.
+
+Acceptance for the next run: extension starts near 106 ms, elbow at release
+14–30°, elbow varus ≤ 96 N·m (1.5 × Fleisig 64 N·m at 13.4 Hz).
