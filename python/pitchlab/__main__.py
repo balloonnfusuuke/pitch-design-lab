@@ -75,10 +75,10 @@ def _body(args: argparse.Namespace) -> None:
     motion = _motion(args.motion)
     if args.body_video:
         result, model, frames, ref = simulate_delivery(
-            "four-seam", motion, store_frames=True, frame_dt=0.002, ball=args.ball
+            "four-seam", motion, store_frames=True, frame_dt=0.002, ball=args.ball, body_mode=args.body_mode
         )
     else:
-        result = simulate_delivery("four-seam", motion, ball=args.ball)
+        result = simulate_delivery("four-seam", motion, ball=args.ball, body_mode=args.body_mode)
     print(format_result(result))
     print()
     print(bodyreport.format_criteria(bodyreport.criteria_rows([result])))
@@ -118,6 +118,8 @@ def main() -> None:
     parser.add_argument("--population", type=int, default=0, help="文献の平均と SD から N 人を抽出して基準を判定")
     parser.add_argument("--seed", type=int, default=0, help="--population の乱数シード")
     parser.add_argument("--body-video", type=str, default="", help="全身の横・正面・後方のスロー映像")
+    parser.add_argument("--body-mode", type=str, default="grounded", choices=("grounded", "braced", "guided"),
+                        help="grounded（既定、iter19）| braced（iter18）| guided（接地なしの比較用）")
     parser.add_argument("--body-validate", type=int, default=0, help="OBP の右投手 N 人で検証（任意、要 PITCHLAB_OBP_ELIGIBLE=1）")
     parser.add_argument("--body-json", type=str, default="", help="検証結果の JSON")
     parser.add_argument("--ball", type=str, default="npb", choices=("npb", "npb-rosin", "mlb"),

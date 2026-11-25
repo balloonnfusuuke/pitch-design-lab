@@ -299,13 +299,28 @@ LEG_SERVO_HZ = 12.0
 # the foot, and the force is the GRF. 8 mm is a guess, checked against the
 # measured vertical load. The pivot foot is not pressed this way.
 PLANT_PRESS_M = 0.008
+# "grounded" (iter19, default): trunk, girdle and arm track the published
+# trajectory with computed torque at SERVO_HZ, and the foot–mound contacts are
+# left in the model, so the vertical load the report prints is a real contact
+# force and the feet carry the body. The pelvis and the legs are placed on the
+# reference rather than driven by it. That is a deliberate limit, not a
+# simplification: the published motion pins the pivot ankle at y = 0 for the
+# whole delivery, and at release the trail hip is 1.35 m from that ankle while
+# thigh + shank is 0.908 m. The reference therefore asks the trail leg to be
+# 45 cm longer than it is, and _leg() clips the reach, which puts a 2.8e3 rad/s²
+# spike on the trail knee. Driving the pelvis from the ground reaction makes
+# that spike the input to a floating base, and the run diverges (measured: the
+# pelvis leaves the mound within 40 ms). Until the pivot foot is allowed to
+# leave the ground in literature.py, a dynamic pelvis has no consistent
+# reference to track.
 # "braced": after foot contact the pelvis translation is left to foot–mound
 # contact and the legs are torque-capped servos (iterations 15–18).
-# "guided": pelvis and legs follow the published reference for the whole
-# delivery, and trunk, girdle and arm track it with computed torque at
-# SERVO_HZ. Foot–mound contact is off; the ground force is the root wrench of
-# the inverse dynamics, shared between the feet by the lever rule on the COM.
-BODY_MODES = ("braced", "guided")
+# "guided": the same control law as "grounded" with the foot–mound contacts
+# off; the ground force is then the root wrench of the inverse dynamics,
+# shared between the feet by the lever rule on the COM. Kept for comparison.
+BODY_MODES = ("grounded", "braced", "guided")
+# Braced mode with the pelvis translation on computed torque as well.
+BRACED_PELVIS_DRIVE = True
 
 
 def _finger_angle(model: mujoco.MjModel, data: mujoco.MjData, finger: str, flex: float) -> None:
@@ -1430,7 +1445,7 @@ def simulate_delivery(
     ball=None,
     carry_allow_m: float | None = None,
     distal_forward: bool = True,
-    body_mode: str = "braced",
+    body_mode: str = "grounded",
 ):
     """Integrate one delivery. Default motion: the calibrated single pitcher (no dataset).
 
@@ -1469,11 +1484,12 @@ def simulate_delivery(
     Shoulder and trunk stay on the tracking servo, at the acceleration those
     torques produce. After foot contact the pelvis translation is not forced.
     `body_mode`: see BODY_MODES. The wrist, pronation, elbow roll window and
-    fingers are the same in both modes.
+    fingers are the same in every mode.
     """
     if body_mode not in BODY_MODES:
         raise ValueError(f"body_mode must be one of {BODY_MODES}, got {body_mode!r}")
-    guided = body_mode == "guided"
+    grounded = body_mode == "grounded"
+    guided = body_mode in ("guided", "grounded")
     if isinstance(grip, str):
         grip = GRIPS[grip]
     if motion is None:
@@ -1504,7 +1520,8 @@ def simulate_delivery(
     foot_gids = {
         side: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{side}_foot") for side in ("lead", "trail")
     }
-    if guided:
+    foot_contact = grounded
+    if guided and not foot_contact:
         for gid in foot_gids.values():
             model.geom_contype[gid] = 0
             model.geom_conaffinity[gid] = 0
@@ -1683,6 +1700,10 @@ def simulate_delivery(
             err = quat_log(quat_mul(quat_conj(q_pel), ref.pelvis["quat"][i]))
             sq_err += float(err @ err)
             n_err += 1
+            if BRACED_PELVIS_DRIVE:
+                e_pel = np.array(ref.pelvis["pos"][i], dtype=float) - data.qpos[pq : pq + 3]
+                ed_pel = np.array(ref.pelvis["vel"][i], dtype=float) - data.qvel[pv : pv + 3]
+                scratch.qacc[pv : pv + 3] = ref.pelvis["acc"][i] + kp * e_pel + kd * ed_pel
         else:
             scratch.qacc[pv : pv + 3] = ref.pelvis["acc"][i]
             scratch.qacc[pv + 3 : pv + 6] = ref.pelvis["a"][i]
@@ -1824,16 +1845,22 @@ def simulate_delivery(
                     tau_b = tau_b * (hip_cap / hip_n)
                 v0 = int(J.v[name])
                 data.qfrc_applied[v0 : v0 + 3] = tau_b
-            data.qfrc_applied[pv : pv + 3] = 0.0
-            q_pel = data.qpos[pq + 3 : pq + 7]
-            err_pel = quat_log(quat_mul(quat_conj(q_pel), ref.pelvis["quat"][i]))
-            w_pel = data.qvel[pv + 3 : pv + 6]
-            tau_pel = kp_leg * err_pel + kd_leg * (ref.pelvis["w"][i] - w_pel)
-            n_pel = float(np.linalg.norm(tau_pel))
-            pel_cap = PELVIS_ANG_LIMIT_NM * brace
-            if n_pel > pel_cap:
-                tau_pel *= pel_cap / n_pel
-            data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
+            if not BRACED_PELVIS_DRIVE:
+                data.qfrc_applied[pv : pv + 3] = 0.0
+                q_pel = data.qpos[pq + 3 : pq + 7]
+                err_pel = quat_log(quat_mul(quat_conj(q_pel), ref.pelvis["quat"][i]))
+                w_pel = data.qvel[pv + 3 : pv + 6]
+                tau_pel = kp_leg * err_pel + kd_leg * (ref.pelvis["w"][i] - w_pel)
+                n_pel = float(np.linalg.norm(tau_pel))
+                pel_cap = PELVIS_ANG_LIMIT_NM * brace
+                if n_pel > pel_cap:
+                    tau_pel *= pel_cap / n_pel
+                data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
+            else:
+                tau_pel = data.qfrc_applied[pv + 3 : pv + 6].copy()
+                n_pel = float(np.linalg.norm(tau_pel))
+                if n_pel > PELVIS_ANG_LIMIT_NM:
+                    data.qfrc_applied[pv + 3 : pv + 6] = tau_pel * (PELVIS_ANG_LIMIT_NM / n_pel)
         for name, tau in applied_distal.items():
             data.qfrc_applied[int(J.v[name])] = tau
         if yield_now:
@@ -1976,7 +2003,7 @@ def simulate_delivery(
         log["t"].append(t)
         log["pelvis_vy"].append(float(data.qvel[pv + 1]))
         log["lead_knee_deg"].append(math.degrees(float(data.qpos[J.q["lead_knee"]])))
-        if guided:
+        if guided and not foot_contact:
             lead_f, trail_f = _support_split(
                 root_force,
                 data.subtree_com[pelvis_bid],

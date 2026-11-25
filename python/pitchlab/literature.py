@@ -781,7 +781,7 @@ def single_pitcher_z() -> np.ndarray | None:
     """SD-unit deviations of the calibrated single pitcher (`pitchlab.pitcher`), if present."""
     if not PITCHER_FILE.exists():
         return None
-    return np.array(json.loads(PITCHER_FILE.read_text())["z"], float)
+    return np.array(json.loads(PITCHER_FILE.read_text(encoding="utf-8"))["z"], float)
 
 
 def literature_motion(rng: np.random.Generator | None = None, height_m: float = HEIGHT_M, mass_kg: float = MASS_KG,
