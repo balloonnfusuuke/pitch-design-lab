@@ -340,3 +340,89 @@ Varus peak: 150.9 N·m at 53 ms (kp 60) and 255.4 N·m at 136 ms (kp 300).
 Not committed: the varus is worse than iter23's 114 N·m in both gain sets and
 the 31 tests were not run on either, so neither can be called an improvement.
 The patch is the base for the next attempt.
+
+## iter37: the reference trajectory needs more elbow torque than the muscles can give
+
+The iter36 patch was applied and run once at kp 300 / kd 8. The PD command and
+the activation-filtered muscle torque were recomputed from the logged series
+(same 20 ms first-order activation, same 61 / 52 N·m saturation), and the
+inverse-dynamics elbow torque of the reference trajectory was laid alongside at
+the same 5 ms intervals. `demand` is `qfrc_inverse + qfrc_constraint` at the
+reference state with the reference accelerations set.
+
+| t (ms) | ref deg | act deg | PD cmd | applied | sat | varus | demand | over |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 87.0 | 87.0 | 27.4 | 25.7 | 0 | 36.5 | −1.8 | |
+| 15 | 84.8 | 86.1 | −3.8 | 14.0 | 0 | 41.5 | 0.7 | |
+| 30 | 85.4 | 86.4 | −12.8 | 1.0 | 0 | 89.2 | 22.6 | |
+| 45 | 89.6 | 86.7 | 23.5 | 1.8 | 0 | 142.6 | 51.9 | |
+| 55 | 93.8 | 85.1 | 81.8 | 20.5 | 1 | 148.5 | 61.9 | FLEX |
+| 60 | 95.8 | 83.5 | 120.7 | 29.5 | 1 | 139.6 | 58.8 | |
+| 75 | 98.3 | 73.4 | 263.0 | 46.1 | 1 | 82.6 | 6.6 | |
+| 90 | 92.6 | 56.3 | 363.2 | 54.0 | 1 | 32.0 | 11.1 | |
+| 100 | 85.5 | 44.0 | 387.6 | 56.7 | 1 | 23.3 | −92.7 | EXT |
+| 105 | 79.3 | 37.9 | 389.2 | 57.7 | 1 | 21.3 | −117.7 | EXT |
+| 110 | 70.6 | 31.7 | 378.6 | 58.4 | 1 | 20.2 | −112.8 | EXT |
+| 115 | 59.5 | 25.6 | 329.6 | 59.0 | 1 | 28.5 | −125.5 | EXT |
+| 120 | 46.9 | 21.0 | 234.3 | 59.4 | 1 | 61.5 | −192.2 | EXT |
+| 125 | 34.5 | 19.3 | 70.5 | 59.8 | 1 | 125.7 | −228.9 | EXT |
+| 130 | 24.7 | 22.3 | −149.1 | 42.1 | 1 | 203.5 | 9.3 | |
+
+The PD command saturates from 55 ms to the end of the window. The applied
+torque never leaves the 61 / 52 N·m band, so the muscle is doing everything it
+can and the error is not a gain problem.
+
+### Term split of the demand
+
+`own` is M·q̈ of the elbow dof alone, `bias` is C+G with all accelerations zero,
+`couple` is the rest (acceleration coupling from the other joints).
+
+| t (ms) | ref deg | ref q̈ (deg/s²) | total | bias (C+G) | own (M·q̈) | couple |
+|---|---|---|---|---|---|---|
+| 55 | 93.8 | −3,722 | 61.9 | 50.9 | 46.1 | −35.0 |
+| 75 | 98.3 | −51,600 | 6.6 | 56.7 | −14.1 | −36.0 |
+| 95 | 89.7 | −51,501 | −41.5 | 29.6 | −47.3 | −23.8 |
+| 100 | 85.5 | −81,558 | −92.7 | 25.7 | −98.9 | −19.5 |
+| 105 | 79.3 | −101,717 | −117.7 | 22.1 | −136.7 | −3.1 |
+| 110 | 70.6 | −99,890 | −112.8 | 3.7 | −155.3 | 38.7 |
+| 115 | 59.5 | −63,987 | −125.5 | −82.8 | −186.4 | 143.7 |
+| 120 | 46.9 | 9,925 | −192.2 | −256.1 | −239.8 | 303.8 |
+| 125 | 34.5 | 98,683 | −228.9 | −370.3 | −207.0 | 348.3 |
+| 130 | 24.7 | 240,363 | 9.3 | −282.7 | 116.6 | 175.4 |
+| 135 | 21.0 | 329,135 | 260.9 | −150.7 | 394.9 | 16.7 |
+| 140 | 24.7 | 143,328 | −334.8 | −390.9 | −155.0 | 211.1 |
+
+### Verdict: branch A, stop
+
+The required torque leaves the muscle limits in two windows.
+
+- **Extensor, 100–125 ms.** −92.7 to −228.9 N·m against the −52 N·m Holzbaur
+  limit, up to 4.4×. This is not a marginal overshoot.
+- **Flexor, 55 ms.** 61.9 N·m against the +61 N·m Fleisig limit, +1.5%. Marginal,
+  and it is the bias term (50.9) plus the elbow's own acceleration (46.1) minus
+  the coupling (−35.0).
+
+Two different causes sit inside the extensor window, and they are not the same
+kind of problem.
+
+1. **95–110 ms is the reference's own elbow acceleration.** `own` runs −47.3,
+   −98.9, −136.7, −155.3 N·m while the reference q̈ reaches −101,717 °/s². The
+   reference elbow curve is built from independent sigmoids, so this
+   acceleration is a construction artifact, not a research value. It is not
+   evidence about the muscles at all.
+2. **115–125 ms is the velocity coupling.** `bias` runs −82.8, −256.1, −370.3
+   N·m. This is the centrifugal opening moment from the humerus internal
+   rotation, and it is driven by research values: Fleisig 1996 reports
+   7,511 °/s and Roach 2013 4,290 °/s. The iter26 table already showed that
+   holding the elbow at 126 ms needs 2,244 °/s to stay under 61 N·m, i.e. the
+   reported internal rotation velocity and the Holzbaur elbow strength cannot
+   both hold at this elbow configuration.
+
+The reference q̈ also swings from −101,717 to +329,135 °/s² between 105 and
+135 ms, and the total demand swings −228.9 → +260.9 → −334.8 N·m in 15 ms. No
+muscle produces that, and no measured elbow does it either.
+
+Per the instruction, the limits were not raised and the reference was not
+changed. The iter36 patch is reverted; `fullbody.py` is back at `facd215`.
+
+Log: iter37：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（分岐Aで停止）
