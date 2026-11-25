@@ -256,3 +256,32 @@ the 20 ms activation lag then lets 30° of extension through before the brake
 bites. The next change is an angle-dependent flexor command — active while
 the elbow is still flexed, not only once it is extending — which still uses
 only the current angle and angular velocity.
+
+## iter33: angle-dependent flexor command, and why it does not work
+
+Changed the flexor command from `qd < 0` to an angle ramp: full above 78°
+(the reference's elbow angle at MER, 0.81T), off below 60°. Fitted proxy for
+the biceps switching off at MER, not a measured curve. Limits and τ unchanged.
+
+| t (ms) | elbow | reference | varus |
+|---|---|---|---|
+| 0 | 87.0 | 87.0 | 28.0 |
+| 30 | 106.2 | 85.4 | 39.1 |
+| 60 | 153.2 | 95.8 | 103.4 |
+| 90 | 166.5 | 92.6 | −17.8 |
+| 120 | 162.1 | 46.9 | 260.2 |
+| 133.7 | 147.1 | 21.1 | 393.4 |
+
+The elbow flexes to 166° and stays there; varus peaks at 397.7 N·m.
+
+The reason is structural, not a matter of the ramp's numbers. A one-sided
+flexor pulls *toward flexion*. At 87° the extension moment is small, so a
+full 61 N·m flexor exceeds it and drives the elbow further into flexion. To
+hold 87° the flexor has to produce almost exactly the extension moment and no
+more — which is the "produce exactly what is needed" controller the design
+was meant to avoid.
+
+So a state-only command cannot both hold the elbow at a prescribed angle and
+stay a muscle. Either the flexor is modulated to balance (a controller), or
+the elbow is allowed to move as the muscles dictate and the reference curve
+is only a comparison. That is a design decision, not a tuning value.
