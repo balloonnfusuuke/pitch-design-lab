@@ -229,7 +229,6 @@ ROLL_RAMP_S = 0.0
 # plate. The muscle ceiling is still applied to the published curve.
 FEASIBLE_RELEASE = False
 YIELD_HINGES = ("elbow", "pronation", "wrist_flex", "wrist_dev")
-_DBG_ELBOW = bool(os.environ.get("PITCHLAB_DBG_ELBOW"))
 # Delp, Grierson, Buchanan, J Biomech 29:1371–1375 (1996). The strongest of
 # 10 healthy men (the top of the published range). The means were 12.2
 # flexion, 7.1 extension, 11.0 radial and 9.5 ulnar. Not pitchers. Pitching
@@ -2039,14 +2038,6 @@ def simulate_delivery(
                 flush=True,
             )
         mujoco.mj_step(model, data)
-        if _DBG_ELBOW and t < 0.070:
-            ei = int(J.v["elbow"])
-            rows = [r for r in range(data.nefc) if int(data.efc_type[r]) == 3 and int(data.efc_id[r]) == 13]
-            print(f"DBG {t*1000:6.2f} q={math.degrees(data.qpos[J.q['elbow']]):6.2f} "
-                  f"qd={math.degrees(data.qvel[ei]):8.1f} tau={data.qfrc_applied[ei]:7.2f} "
-                  f"bias={data.qfrc_bias[ei]:7.2f} pass={data.qfrc_passive[ei]:7.2f} "
-                  f"con={data.qfrc_constraint[ei]:7.2f} act={data.qfrc_actuator[ei]:7.2f} "
-                  f"qacc={data.qacc[ei]:9.1f} lim={[round(float(data.efc_force[r]),1) for r in rows]}")
         mujoco.mj_rnePostConstraint(model, data)
 
         # Everything below reads the state mj_step started from (time t).
