@@ -1,0 +1,82 @@
+diff --git a/python/pitchlab/fullbody.py b/python/pitchlab/fullbody.py
+index 61026c5..abf64cd 100644
+--- a/python/pitchlab/fullbody.py
++++ b/python/pitchlab/fullbody.py
+@@ -252,6 +252,18 @@ WRIST_ULNAR_LIMIT_NM = 11.9
+ # not used. Extension stays the experimental 52 N·m they cite.
+ ELBOW_FLEX_LIMIT_NM = 77.0
+ ELBOW_EXT_LIMIT_NM = 52.0
++# One-sided elbow muscles. Flexor 0 to +61 N.m (Fleisig dissertation Table 2,
++# peak elbow flexion torque during arm acceleration 61 +- 11 N.m); extensor
++# 0 to -52 N.m (Holzbaur 2005). Each pulls only, so the dof can never be
++# driven in a direction a muscle cannot pull.
++ELBOW_FLEX_MOMENT_NM = 61.0
++ELBOW_EXT_MOMENT_NM = 52.0
++# First-order muscle activation time constant. A modelling choice for
++# activation, not a measured elbow value.
++ELBOW_ACT_TAU_S = 0.020
++# PD gains for the flexor/extensor pair before MER. Fitted, not measured.
++ELBOW_KP_NM_PER_RAD = 300.0
++ELBOW_KD_NM_S_PER_RAD = 8.0
+ # Holzbaur 2005: supination moment-generating capacity is 8 N·m with the arm
+ # in neutral rotation at 0° of elbow flexion. Pronation's peak is only in
+ # their Figure 5B, so it is capped at that same stated magnitude.
+@@ -1598,6 +1610,8 @@ def simulate_delivery(
+     carry_local = R_palm.T @ (data.qpos[bq : bq + 3] - data.site_xpos[palm_sid])
+     carry_rot = R_palm.T @ _rot(data, ball_bid)
+     state = (data.qpos.copy(), data.qvel.copy())
++    a_flex = 0.0
++    a_ext = 0.0
+     release = push_off_time(model, data, J, ref, carry_local, palm_sid)
+     data.qpos[:], data.qvel[:] = state
+     mujoco.mj_forward(model, data)
+@@ -1760,6 +1774,10 @@ def simulate_delivery(
+         # From foot contact the wrist and pronation are not asked to track.
+         # The roll window also drops the elbow's reference acceleration.
+         yield_now = bool(distal_forward and release_step is None and t + 1e-12 >= carry_until)
++        # The elbow is never a tracking target. Before MER its muscles hold it
++        # near the reference angle; after MER only the flexor brakes extension
++        # and the elbow goes where the proximal drive takes it.
++        elbow_free = bool(distal_forward and t >= 0.0)
+         whip_now = bool(distal_forward and block)
+         for name in HINGES:
+             q_ref, qd_ref, qdd_ref = ref.hinge[name]
+@@ -1773,6 +1791,10 @@ def simulate_delivery(
+                 # Zero, not the reference acceleration. The inverse then does
+                 # not ask the shoulder to drag the hand through that acceleration.
+                 scratch.qacc[J.v[name]] = 0.0
++            elif elbow_free and name == "elbow":
++                # Not prescribed: the motion comes from the muscles applied
++                # below.
++                scratch.qacc[J.v[name]] = 0.0
+             elif yield_now and name == "elbow":
+                 e = float(q_ref[i] - data.qpos[J.q[name]])
+                 scratch.qacc[J.v[name]] = kp_leg * e + kd_leg * (float(qd_ref[i]) - data.qvel[J.v[name]])
+@@ -1885,12 +1907,26 @@ def simulate_delivery(
+             if n_pel > pel_cap:
+                 tau_pel *= pel_cap / n_pel
+             data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
++        if elbow_free:
++            q_e = float(data.qpos[J.q["elbow"]])
++            qd_e = float(data.qvel[J.v["elbow"]])
++            step = model.opt.timestep / ELBOW_ACT_TAU_S
++            # The reference is a comparison only, never a tracking target.
++            # The flexor brakes extension up to its limit and the extensor is
++            # never used, so the elbow goes where the proximal drive takes it
++            # (Roach 2013: the proximal segments drive elbow extension and the
++            # triceps does negative work).
++            cmd_flex = 1.0 if qd_e < 0.0 else 0.0
++            cmd_ext = 0.0
++            a_flex += (cmd_flex - a_flex) * step
++            a_ext += (cmd_ext - a_ext) * step
++            applied_distal["elbow"] = a_flex * ELBOW_FLEX_MOMENT_NM - a_ext * ELBOW_EXT_MOMENT_NM
+         for name, tau in applied_distal.items():
+             data.qfrc_applied[int(J.v[name])] = tau
+         if yield_now:
+             elbow_i = int(J.v["elbow"])
+             elbow_raw = float(scratch.qfrc_inverse[elbow_i])
+-            elbow_applied = _clip_distal("elbow", elbow_raw)
++            elbow_applied = applied_distal["elbow"] if elbow_free else _clip_distal("elbow", elbow_raw)
+             data.qfrc_applied[elbow_i] = elbow_applied
+             applied_distal["elbow"] = elbow_applied
+             distal_raw["elbow"].append(elbow_raw)

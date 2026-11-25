@@ -586,3 +586,48 @@ plus trunk rotation; neither is a research-value contradiction, so this is a
 stop for a decision rather than a contradiction stop.
 
 Log: iter39：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（0..86.2 ms の屈筋側が上限外で停止）
+
+## iter40: free elbow with a flexor brake only, measured and reverted
+
+Design: the elbow is never a tracking target. The flexor brakes extension up to
+61 N·m whenever the elbow is extending, the extensor is never used, and the
+elbow goes where the proximal drive takes it (Roach 2013). This is the user's
+principle taken to its limit: no PD, no tracking window at all.
+
+| row | iter23 | iter40 | criterion | verdict |
+|---|---|---|---|---|
+| launch vertical | −2.97° | −11.68° | −5..0° | fail |
+| launch lateral | +7.71° | +30.9° | ±5° | fail |
+| speed | 137.7 km/h | 127.8 km/h | 135–150 | fail |
+| spin | 2,286 rpm | 2,625 rpm | 2,100–2,500 | fail |
+| spin axis | 2:36 | 1:32 | 1:00±30 min | fail |
+| shoulder IR (Roach) | 210.7 N·m | 242.6 N·m | ≤309 | pass |
+| elbow varus (Fleisig) | 114.0 N·m | 160.3 N·m | ≤96 | fail |
+| index / middle finger | 176 / 142 N | 352 / 318 N | 67–125 / 53–127 | fail |
+| elbow at release | 39.8° | 44.8° | 14–30° | fail |
+
+Extension starts at 4.3 ms, not 86.2 ms: with only a brake the passive
+centrifugal and trunk terms extend the elbow from the first step. Peak
+extension rate 3,671 °/s at 140 ms against Fleisig's ~2,300. Varus peaks at
+240.4 N·m at 129 ms, worse than iter23's 114.0.
+
+Worse than iter23 on every row, so it is reverted. The patch is kept as
+`iter40_brake_only.patch` (normal `git diff`, `git apply --check` clean against
+`1e723da`).
+
+### Attempts so far
+
+| # | attempt | result |
+|---|---|---|
+| 1 | minimum-jerk elbow reference (iter38) | targets held exactly, demand still −173 N·m at 110 ms |
+| 2 | move the 96.0° target down within its SD (z −0.3/−0.6/−1.0) | worse: 108.9 / 146.6 / 206.4 N·m |
+| 3 | move the 96.0° target up within its SD (z +0.3/+0.6/+1.0) | worse: 83.3 / 187.2 / 329.8 N·m |
+| 4 | raise the 99.0° peak too (z96 +1.0, z99 +0.5/+1.0) | 133.0 / 78.7 N·m, still over 61 |
+| 5 | free elbow, flexor brake only (iter40) | worse on every row, reverted |
+
+The best 0..86.2 ms flexor demand found is 78.7 N·m (attempt 4) against the
+61 N·m limit, and the best with the published means untouched is 82.2 N·m at
+55.5 ms. The trunk rotation contributes 28–52 N·m of that through `bias` and
+the elbow's own flexion acceleration 56–61 N·m through `own`.
+
+Log: iter40：−11.7/+30.9°、127.8 km/h、2,625 rpm、1:32、肩1.18×/肘2.50×、指352/318 N、不合格（取り消し）
