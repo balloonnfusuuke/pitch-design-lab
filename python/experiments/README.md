@@ -308,3 +308,35 @@ The approved design for the next attempt:
 
 Acceptance: extension starts near 106 ms, elbow at release 14–30°, elbow
 varus ≤ 96 N·m, all 31 tests pass.
+
+## iter36: the PD muscles, implemented and measured
+
+`iter36_pd_muscles.patch` (88 lines, `git apply --check` clean against
+`facd215`) implements the design above: two one-sided muscles, PD toward the
+reference elbow angle before MER, flexor brake only after MER, τ = 20 ms.
+
+Two gain sets were measured. Neither is committed as the model.
+
+| t (ms) | reference | kp 60, kd 1.5 | kp 300, kd 8 |
+|---|---|---|---|
+| 0 | 87.0 | 87.0 | 87.0 |
+| 45 | 89.6 | 86.6 | 86.7 |
+| 60 | 95.8 | 83.2 | 83.5 |
+| 75 | 98.3 | 70.2 | 73.4 |
+| 90 | 92.6 | 48.0 | 56.3 |
+| 106 | 77.8 | 21.8 | 36.7 |
+| 120 | 46.9 | −0.5 | 21.0 |
+| 133.7 | 21.1 | −10.8 | 27.9 |
+
+Varus peak: 150.9 N·m at 53 ms (kp 60) and 255.4 N·m at 136 ms (kp 300).
+
+- The elbow holds 87° to about 45 ms, then extends from ~55 ms. The target is
+  106 ms, so the PD is still not holding long enough.
+- With kp 300 the release elbow is 27.9°, inside 14–30°. With kp 60 it
+  hyperextends to −10.8°.
+- Varus is over 96 N·m in both cases, and the peak moves from 53 ms to
+  136 ms as the gains rise.
+
+Not committed: the varus is worse than iter23's 114 N·m in both gain sets and
+the 31 tests were not run on either, so neither can be called an improvement.
+The patch is the base for the next attempt.
