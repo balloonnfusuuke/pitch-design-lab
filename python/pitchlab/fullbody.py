@@ -683,13 +683,14 @@ def build_model(grip: Grip, body: BodyParams, geom: Geometry, friction: float | 
               {_segment("upper_arm", body.mass("upper_arm"), ua, DE_LEVA["upper_arm"].com_frac * ua, -1.0)}
               <geom type="capsule" fromto="0 0 0 0 0 {-ua:.4f}" size="0.042" {jersey}/>
               <body name="forearm" pos="0 0 {-ua:.4f}">
-                <!-- No range on the elbow. A range adds a LIMIT_JOINT row
-                     (efc_type 3) on this dof, and decomposing qfrc_constraint
-                     by efc row showed it carrying 741 N.m at the reference
-                     pose even though the joint sat well inside the range.
-                     That force, not the ground contact, was what collapsed
-                     the arm when the elbow was first made torque-driven. -->
-                <joint name="elbow" type="hinge" axis="1 0 0" damping="0"/>
+                <!-- Anatomical range: extension 0 deg to flexion 150 deg.
+                     The compiler's angle unit is degrees, so this is written
+                     in degrees; "0 2.62" would be read as 0-2.62 deg and put a
+                     LIMIT_JOINT row (efc_type 3) on this dof carrying 741 N.m
+                     while the joint sat at 85 deg. Written in degrees the
+                     limit is inactive across the whole reference cycle
+                     (20.9-98.5 deg) and only stops hyperextension. -->
+                <joint name="elbow" type="hinge" axis="1 0 0" damping="0" range="0 150"/>
                 <site name="elbow" pos="0 0 0" size="0.01"/>
                 {_segment("forearm", body.mass("forearm"), fa, DE_LEVA["forearm"].com_frac * fa, -1.0)}
                 <geom type="capsule" fromto="0 0 0 0 0 {-fa:.4f}" size="0.030" {skin}/>
