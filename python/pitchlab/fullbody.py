@@ -252,14 +252,6 @@ WRIST_ULNAR_LIMIT_NM = 11.9
 # not used. Extension stays the experimental 52 N·m they cite.
 ELBOW_FLEX_LIMIT_NM = 77.0
 ELBOW_EXT_LIMIT_NM = 52.0
-# Fleisig dissertation Table 2: peak elbow flexion torque during arm
-# acceleration 61 ± 11 N·m. Roach et al. (2013) show the elbow does negative
-# work during that extension (−246 ± 63 J), so the net moment opposes the
-# extension and the proximal segments drive it. From foot contact the elbow is
-# therefore not asked to track the reference: its net moment is this flexion
-# moment and its acceleration follows from the coupled dynamics. The reference
-# elbow curve becomes a comparison, not a target.
-ELBOW_FLEX_MOMENT_NM = 61.0
 # Holzbaur 2005: supination moment-generating capacity is 8 N·m with the arm
 # in neutral rotation at 0° of elbow flexion. Pronation's peak is only in
 # their Figure 5B, so it is capped at that same stated magnitude.
@@ -1769,12 +1761,6 @@ def simulate_delivery(
         # The roll window also drops the elbow's reference acceleration.
         yield_now = bool(distal_forward and release_step is None and t + 1e-12 >= carry_until)
         whip_now = bool(distal_forward and block)
-        # The elbow is never a tracking target. Its acceleration is whatever
-        # the coupled dynamics give under the flexion moment the flexors can
-        # hold (Roach 2013: the proximal segments drive the extension and the
-        # elbow muscles do negative work). The reference elbow curve is a
-        # comparison, not a goal.
-        elbow_free = bool(distal_forward and t >= 0.0)
         for name in HINGES:
             q_ref, qd_ref, qdd_ref = ref.hinge[name]
             if braced_now and name in KINEMATIC_HINGES:
@@ -1786,10 +1772,6 @@ def simulate_delivery(
             elif whip_now and name in WHIP_HINGES:
                 # Zero, not the reference acceleration. The inverse then does
                 # not ask the shoulder to drag the hand through that acceleration.
-                scratch.qacc[J.v[name]] = 0.0
-            elif elbow_free and name == "elbow":
-                # Placeholder; the solve after the loop replaces it with the
-                # acceleration that goes with ELBOW_FLEX_MOMENT_NM.
                 scratch.qacc[J.v[name]] = 0.0
             elif yield_now and name == "elbow":
                 e = float(q_ref[i] - data.qpos[J.q[name]])
@@ -1903,22 +1885,12 @@ def simulate_delivery(
             if n_pel > pel_cap:
                 tau_pel *= pel_cap / n_pel
             data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
-        if elbow_free:
-            # The elbow is torque-driven, not acceleration-driven. Its moment
-            # is the flexion the flexors can hold; the extension comes from
-            # the proximal segments (Roach 2013). Solving for the acceleration
-            # that matches this moment is not usable here: mj_inverse carries
-            # the ground-contact constraint force, which put a spurious
-            # -741 N.m bias on the elbow and collapsed the arm.
-            applied_distal["elbow"] = ELBOW_FLEX_MOMENT_NM
         for name, tau in applied_distal.items():
             data.qfrc_applied[int(J.v[name])] = tau
         if yield_now:
             elbow_i = int(J.v["elbow"])
             elbow_raw = float(scratch.qfrc_inverse[elbow_i])
-            # When the elbow is free the solved torque is already the flexion
-            # moment, inside the box; clipping it would undo the solve.
-            elbow_applied = ELBOW_FLEX_MOMENT_NM if elbow_free else _clip_distal("elbow", elbow_raw)
+            elbow_applied = _clip_distal("elbow", elbow_raw)
             data.qfrc_applied[elbow_i] = elbow_applied
             applied_distal["elbow"] = elbow_applied
             distal_raw["elbow"].append(elbow_raw)
