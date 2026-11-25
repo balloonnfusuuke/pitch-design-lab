@@ -151,3 +151,44 @@ flexion limit for the whole 60–106 ms window. The reference is not the
 problem after all, and the free elbow's early opening has to come from the
 acceleration term rather than the velocity term. That is the next thing to
 measure.
+
+## Splitting the elbow demand into acceleration, velocity and gravity
+
+Each term isolated by zeroing the others, on iter25. Positive is flexion.
+
+| t (ms) | full | acceleration coupling | velocity | gravity |
+|---|---|---|---|---|
+| 0 | −1.8 | −11.0 | 9.3 | −0.1 |
+| 30 | 22.6 | −2.8 | 25.4 | 0.0 |
+| 45 | 51.9 | 27.5 | 24.8 | −0.4 |
+| 60 | 58.8 | 60.3 | −0.6 | −1.0 |
+| 75 | 6.6 | 58.0 | −50.1 | −1.4 |
+| 90 | 11.1 | 36.8 | −24.1 | −1.6 |
+| 100 | −92.7 | 27.3 | −118.4 | −1.7 |
+| 106 | −118.1 | 22.3 | −138.8 | −1.6 |
+| 115 | −125.5 | −82.1 | −42.7 | −0.8 |
+| 126 | −206.9 | −370.7 | 162.1 | 1.7 |
+
+Peaks over the cycle: acceleration coupling −426.3 N·m at 141 ms, velocity
+−193.5 N·m at 159 ms.
+
+Three things follow.
+
+- **Gravity is negligible**, never more than 1.7 N·m.
+- **The acceleration coupling holds the elbow, it does not open it.** It is
+  +60.3 N·m at 60 ms and still +22.3 at 106 ms, i.e. flexion throughout the
+  window in question. Smoothing the shoulder acceleration would therefore
+  make the elbow open *earlier*, not later.
+- **The velocity term is what opens the elbow.** It is −0.6 N·m at 60 ms,
+  −24.1 at 90, −118.4 at 100 and −138.8 at 106. The full demand crosses zero
+  between 90 and 100 ms, which is where the reference starts extending.
+
+So the reference is self-consistent: its elbow extension is driven by the
+velocity term, and at 106 ms it asks for 118 N·m of extension, well past the
+52 N·m extensor limit — proximal drive, as Roach describes.
+
+That also means the free elbow's early opening is **not** explained by the
+reference's demand. The reference asks for flexion until ~95 ms. Whatever
+opens the free elbow at 30 ms is in the model's own dynamics, so the next
+measurement has to instrument the free-elbow run itself rather than the
+reference.
