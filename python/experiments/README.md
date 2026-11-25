@@ -498,3 +498,91 @@ describes. That is where the next look should go, not the curve shape.
 31 tests pass. Stopping here for a decision.
 
 Log: iter38：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（0..MER の必要トルクが上限外で停止）
+
+## iter39: tracking window cut at the elbow's peak flexion, and what still overflows
+
+The tracking window is now 0..86.2 ms (the reference's maximum elbow flexion,
+99.0° at 76.5 ms, reached at 86.2 ms on the way down). After that the elbow is
+free: no extensor, flexor brake only, up to 61 N·m.
+
+### 1. The 0..86.2 ms demand
+
+| t (ms) | ref deg | total | bias | own | couple | over |
+|---|---|---|---|---|---|---|
+| 0 | 87.0 | −33.2 | −12.1 | −36.2 | 15.1 | |
+| 20 | 84.5 | −1.2 | −11.8 | 0.3 | 10.3 | |
+| 30 | 83.8 | 30.2 | −1.8 | 27.2 | 4.8 | |
+| 40 | 85.4 | 59.3 | 16.5 | 50.6 | −7.8 | |
+| 45 | 87.1 | 69.0 | 28.3 | 58.2 | −17.4 | FLEX |
+| 50 | 89.4 | 74.1 | 40.7 | 60.9 | −27.4 | FLEX |
+| 55 | 92.2 | 72.3 | 52.1 | 56.3 | −36.1 | FLEX |
+| 60 | 94.9 | 60.4 | 60.6 | 41.5 | −41.8 | |
+| 65 | 97.3 | 35.4 | 64.3 | 13.9 | −42.8 | |
+| 70 | 98.8 | −6.6 | 62.6 | −28.3 | −40.9 | |
+| 75 | 98.5 | −25.2 | 56.8 | −46.3 | −35.7 | |
+| 80 | 96.6 | 60.1 | 49.4 | 40.1 | −29.4 | |
+| 85 | 94.4 | 105.1 | 42.8 | 88.5 | −26.1 | FLEX |
+
+It does not fit. Two flexor windows, 45–55 ms (69.0 / 74.1 / 72.3 against +61)
+and 85 ms (105.1, 1.72×).
+
+**45–55 ms is `own` plus `bias`.** `own` is 58.2 / 60.9 / 56.3 N·m, the elbow
+accelerating into flexion toward the 99.0° peak at 76.5 ms — a published value,
+so this part is genuine. `bias` grows 28.3 → 40.7 → 52.1 N·m over the same
+window. Splitting `bias` by joint group (zeroing every other group's velocity):
+
+| t (ms) | bias | pelvis | thoracic | cross | everything else |
+|---|---|---|---|---|---|
+| 45 | 28.3 | 9.6 | 6.3 | 18.4 | ≤ 0.4 each |
+| 50 | 40.7 | 9.9 | 9.3 | 28.6 | ≤ 0.7 each |
+| 55 | 52.1 | 10.4 | 12.4 | 37.7 | ≤ 1.0 each |
+| 85 | 42.8 | 13.0 | 16.6 | 34.7 | ≤ 3.5 each |
+
+The shoulder, elbow and wrist groups contribute under 1 N·m each. The bias is
+**trunk rotation**: pelvis self-term ~10, thoracic self-term 6–17, and the
+pelvis×thoracic cross term 18–38. Pelvis rotation peaks at 640 °/s at 35 ms,
+thoracic at 607 °/s at 70 ms.
+
+**85 ms is `own` alone.** 88.5 N·m from a +32,139 °/s² elbow acceleration. That
+is the curve turning around to hit the 96.0° target at 86.2 ms (Fleisig 1995
+kinetics instant) while already extending from the 99.0° peak. The target is a
+research value, so this is a target-set artefact, not a muscle limit.
+
+### 2. Proximal drive timing
+
+| t (ms) | pelvis rot | trunk rot | shoulder IR | shoulder horiz. add. | couple |
+|---|---|---|---|---|---|
+| 0 | 554 | −142 | −1,305 | 471 | −21.1 |
+| 35 | 640 | 208 | −1,588 | 506 | 39.5 |
+| 50 | 585 | 428 | −1,363 | 360 | 33.5 |
+| 70 | 380 | 607 | −967 | 102 | −69.2 |
+| 85 | 205 | 572 | −874 | −23 | 62.3 |
+| 100 | 61 | 493 | −724 | 0 | −124.8 |
+| 110 | −5 | 447 | 1,002 | −72 | −187.1 |
+| 120 | −43 | 410 | 4,054 | −318 | −44.1 |
+| 130 | −56 | 377 | 5,157 | −531 | 410.2 |
+| 140 | −51 | 343 | 6,517 | −711 | 17.2 |
+
+Peaks: pelvis rotation 640 °/s at 35 ms, trunk rotation 607 °/s at 70 ms,
+shoulder IR 6,517 °/s at 140 ms, shoulder horizontal adduction −711 °/s at
+140 ms, couple −187.1 N·m at 110 ms.
+
+The order matches Fleisig 1996 / Roach 2013: trunk (70 ms, 0.50T) → couple
+(110 ms) → elbow extension velocity (126.5 ms, 0.91T by construction) →
+shoulder IR (140 ms, 1.01T against the 1.03T target). No joint is out of order.
+
+Two things stand out. Shoulder horizontal adduction peaks at only −711 °/s, an
+order of magnitude below the internal rotation — that is the swing-plane
+problem from iter23, still there. And the couple reaches −187.1 N·m at 110 ms,
+3.6× the 52 N·m extensor limit, so once the elbow is free the proximal drive
+over-drives it and the 61 N·m brake can absorb only a third of it.
+
+### Stopped
+
+Step 3 was conditional on step 1 fitting, and it does not. Nothing was run, so
+there is no new simulation result and no revert. The 85 ms overflow is a
+target-set artefact and the 45–55 ms overflow is genuine elbow flexion demand
+plus trunk rotation; neither is a research-value contradiction, so this is a
+stop for a decision rather than a contradiction stop.
+
+Log: iter39：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（0..86.2 ms の屈筋側が上限外で停止）
