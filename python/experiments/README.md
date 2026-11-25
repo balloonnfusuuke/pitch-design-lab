@@ -285,3 +285,26 @@ So a state-only command cannot both hold the elbow at a prescribed angle and
 stay a muscle. Either the flexor is modulated to balance (a controller), or
 the elbow is allowed to move as the muscles dictate and the reference curve
 is only a comparison. That is a design decision, not a tuning value.
+
+## iter34: the PD design, and a broken patch
+
+`iter32_one_sided_muscles.patch` is a **combined diff** (`diff --cc`), written
+while the index was unmerged. `git apply` rejects it, so it cannot be used as
+a base. The iter32 implementation has to be rewritten from the description
+above rather than applied.
+
+The approved design for the next attempt:
+
+- **Before MER (0.81T):** PD toward the reference elbow angle, output
+  saturated to the muscle limits (flexor 0 to +61 N·m, extensor 0 to −52 N·m),
+  first-order activation with τ = 20 ms. The reference sample used is the
+  current one, not a lookahead. Gains are fitted, not measured.
+- **Reflex delay:** no research value for the elbow stretch reflex was
+  verified, so none is applied beyond the activation lag. Stated rather than
+  invented.
+- **After MER:** tracking is switched off. The extensor is unused and the
+  flexor only brakes extension up to 61 N·m, so the elbow extends only as far
+  as the proximal drive takes it. The reference stays a comparison.
+
+Acceptance: extension starts near 106 ms, elbow at release 14–30°, elbow
+varus ≤ 96 N·m, all 31 tests pass.
