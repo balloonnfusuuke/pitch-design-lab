@@ -426,3 +426,75 @@ Per the instruction, the limits were not raised and the reference was not
 changed. The iter36 patch is reverted; `fullbody.py` is back at `facd215`.
 
 Log: iter37：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（分岐Aで停止）
+
+## iter38: minimum-jerk elbow reference, and the bound that stops it
+
+### What changed
+
+The elbow curve was the only joint fitted with a weak jerk penalty: `jerk_scale`
+2e7 against 2e5–6e5 for the pelvis, shoulder line and trunk. That is a 100×
+weaker penalty, and it is what put −101,717 °/s² into the reference at 105 ms.
+
+`curvefit.fit_exact` now solves the same grid and the same target rows as `fit`,
+but with the targets as equality constraints instead of weighted residuals:
+
+    min ||D3 x||^2   subject to   A x = b
+
+solved as the KKT system, with both blocks row-normalized first. No published
+value moves: every angle, rate and acceleration target is hit exactly (the one
+exception is the zero-acceleration marker at 0.91T, which the surrounding
+targets make unsatisfiable — it comes out at −2,214 °/s²). `literature.py`
+selects it through `EXACT_MINIMUM_JERK = {"elbow"}`.
+
+The shape between targets is the minimum-jerk interpolant (Flash & Hogan 1985).
+That shape is **fitted, not published**: the targets are research values, the
+curve between them is a choice. The other joints still use the weighted fit.
+
+### The 0..MER demand, 5 ms
+
+MER is at 112.6 ms. `own` is M·q̈ of the elbow dof, `bias` is C+G, `couple` is
+the acceleration coupling from the other joints.
+
+| t (ms) | ref deg | ref q̈ | total | bias | own | couple | over |
+|---|---|---|---|---|---|---|---|
+| 0 | 87.0 | −17,965 | −33.2 | −12.1 | −36.2 | 15.1 | |
+| 20 | 84.5 | 9,396 | −1.2 | −11.8 | 0.3 | 10.3 | |
+| 40 | 85.4 | 26,763 | 59.3 | 16.5 | 50.6 | −7.8 | |
+| 45 | 87.1 | 23,446 | 69.0 | 28.3 | 58.2 | −17.4 | FLEX |
+| 50 | 89.4 | 15,779 | 74.1 | 40.7 | 60.9 | −27.4 | FLEX |
+| 55 | 92.2 | 3,236 | 72.3 | 52.1 | 56.3 | −36.1 | FLEX |
+| 60 | 94.9 | −14,633 | 60.4 | 60.6 | 41.5 | −41.8 | |
+| 70 | 98.8 | −67,804 | −6.6 | 62.6 | −28.3 | −40.9 | |
+| 80 | 96.6 | −6,667 | 60.1 | 49.4 | 40.1 | −29.4 | |
+| 85 | 94.4 | 32,139 | 105.1 | 42.8 | 88.5 | −26.1 | FLEX |
+| 90 | 92.9 | 17,596 | 73.9 | 37.4 | 63.0 | −26.4 | FLEX |
+| 95 | 91.8 | −28,613 | −3.9 | 33.2 | −9.4 | −27.7 | |
+| 100 | 89.9 | −84,628 | −95.4 | 29.4 | −99.5 | −25.3 | EXT |
+| 105 | 85.9 | −128,520 | −161.7 | 25.3 | −174.9 | −12.1 | EXT |
+| 110 | 78.8 | −138,285 | −173.1 | 14.0 | −205.8 | 18.7 | EXT |
+
+### Verdict: still over, and no curve shape can fix it
+
+The demand leaves the limits in two places inside 0..MER.
+
+- **Extensor, 100–112.6 ms.** −95.4 to −173.1 N·m against −52, up to 3.3×.
+  Dominated by `own`: the reference's own elbow acceleration.
+- **Flexor, 45–55 ms and 85–90 ms.** 69.0 / 74.1 / 72.3 and 105.1 / 73.9 N·m
+  against +61. Dominated by `own` at 85–90 ms and by `bias` at 45–55 ms.
+
+The extensor window is not a shaping problem. The reference takes the elbow from
+96.0° at 86.2 ms to 22.0° at 139.0 ms, 74° in 53 ms. The minimum-jerk peak
+acceleration for that displacement and duration with zero end velocities is
+5.7735·D/τ² = 152,096 °/s², which at the elbow's effective inertia of
+0.0952 kg·m² is **252.7 N·m, 4.9× the 52 N·m Holzbaur limit**. The current
+reference already sits below that bound (−138,285 °/s²), so it is not
+over-accelerating; the displacement and the duration themselves demand the
+torque. No choice of curve between the published points can bring it under 52.
+
+The only term that could supply it is `couple`, and it is +18.7 N·m at 110 ms —
+the model's proximal drive is two orders of magnitude short of what Roach 2013
+describes. That is where the next look should go, not the curve shape.
+
+31 tests pass. Stopping here for a decision.
+
+Log: iter38：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（0..MER の必要トルクが上限外で停止）

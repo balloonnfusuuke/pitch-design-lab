@@ -129,6 +129,52 @@ def fit(
     )
 
 
+def fit_exact(
+    name: str,
+    targets: list[Target],
+    t0: float,
+    t1: float,
+    dt: float = 0.0005,
+    lam: float = 1.0,
+    jerk_scale: float = 1.0e6,
+) -> FittedCurve:
+    """Minimum-jerk curve that passes through every target exactly.
+
+    Same grid and same target rows as `fit`, but the targets are equality
+    constraints instead of weighted residuals, so no published value moves.
+    The only freedom left is the shape between targets, and that is spent
+    minimizing the integrated squared jerk (Flash & Hogan 1985). `lam` and
+    `jerk_scale` are accepted for signature compatibility and ignored: with
+    the targets held exactly there is nothing left for them to trade off.
+
+    Solved as the KKT system for min ||D3 x||^2 subject to A x = b. Both
+    blocks are normalized first, because the third-difference rows and the
+    acceleration rows differ by many orders of magnitude.
+    """
+    n = int(round((t1 - t0) / dt)) + 1
+    a = np.array([_row(n, t0, dt, t.kind, t.t) for t in targets])
+    b = np.array([t.mean for t in targets])
+    norm = np.linalg.norm(a, axis=1)
+    a = a / norm[:, None]
+    b = b / norm
+    d3 = np.zeros((n - 3, n))
+    for i in range(n - 3):
+        d3[i, i : i + 4] = (-1.0, 3.0, -3.0, 1.0)
+    d3 /= dt ** 3
+    h = d3.T @ d3
+    h /= np.max(np.abs(h))
+    m = len(targets)
+    kkt = np.zeros((n + m, n + m))
+    kkt[:n, :n] = h + 1e-12 * np.eye(n)
+    kkt[:n, n:] = a.T
+    kkt[n:, :n] = a
+    rhs = np.concatenate([np.zeros(n), b])
+    solution, *_ = np.linalg.lstsq(kkt, rhs, rcond=None)
+    return FittedCurve(
+        name=name, t0=t0, dt=dt, angle=solution[:n], targets=tuple(targets), jerk_scale=jerk_scale, lam=lam
+    )
+
+
 def target_rows(curve: FittedCurve) -> tuple[np.ndarray, np.ndarray]:
     """SD-scaled target rows and right-hand side, as used by `fit`."""
     n = len(curve.angle)

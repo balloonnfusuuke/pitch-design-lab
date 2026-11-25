@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pitchlab.curvefit import Target, fit
+from pitchlab.curvefit import Target, fit, fit_exact
 from pitchlab.motion import Motion
 
 # de Leva (1996) male lower (OMPH–hip), middle (XYPH–OMPH), upper (SUPR–XYPH) trunk, mm.
@@ -135,6 +135,13 @@ TRAIL_LIFTOFF_RATE_DEG_S = 800.0
 # above the mound at maximum knee height, where the reference's pelvis is 6 mm
 # too high for the leg.
 TRAIL_SATURATION = 0.995
+# Joints whose published targets are held exactly and joined by minimum jerk.
+# The elbow is here because the weighted fit gave it a 100x weaker jerk penalty
+# than the other joints (jerk_scale 2e7 against 2e5-6e5), which put -101,717
+# deg/s^2 into the reference at 105 ms and demanded -155 N*m of elbow torque
+# that no muscle can supply. Holding the targets exactly and minimizing jerk
+# between them removes that artefact without moving a single published value.
+EXACT_MINIMUM_JERK = frozenset({"elbow"})
 ASSUMED = "assumed, unpublished"
 F = "Fleisig dissertation Table 2"
 K = "Fleisig et al. 1995 kinetics instants"
@@ -402,7 +409,9 @@ def _build(dev: _Deviations, height_m: float, mass_kg: float, fs: float, fit_dt:
     # tg() target, so the single-pitcher deviations stay aligned.
     t0, t1 = _FIT0, T + 0.12
     curves = {
-        name: fit(name, targets, t0, t1, dt=fit_dt, jerk_scale=scale)
+        name: (fit_exact if name in EXACT_MINIMUM_JERK else fit)(
+            name, targets, t0, t1, dt=fit_dt, jerk_scale=scale
+        )
         for name, (targets, scale) in _targets(T, dev, t0, t1).items()
     }
 
