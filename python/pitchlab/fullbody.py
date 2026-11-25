@@ -683,6 +683,12 @@ def build_model(grip: Grip, body: BodyParams, geom: Geometry, friction: float | 
               {_segment("upper_arm", body.mass("upper_arm"), ua, DE_LEVA["upper_arm"].com_frac * ua, -1.0)}
               <geom type="capsule" fromto="0 0 0 0 0 {-ua:.4f}" size="0.042" {jersey}/>
               <body name="forearm" pos="0 0 {-ua:.4f}">
+                <!-- No range on the elbow. A range adds a LIMIT_JOINT row
+                     (efc_type 3) on this dof, and decomposing qfrc_constraint
+                     by efc row showed it carrying 741 N.m at the reference
+                     pose even though the joint sat well inside the range.
+                     That force, not the ground contact, was what collapsed
+                     the arm when the elbow was first made torque-driven. -->
                 <joint name="elbow" type="hinge" axis="1 0 0" damping="0"/>
                 <site name="elbow" pos="0 0 0" size="0.01"/>
                 {_segment("forearm", body.mass("forearm"), fa, DE_LEVA["forearm"].com_frac * fa, -1.0)}
