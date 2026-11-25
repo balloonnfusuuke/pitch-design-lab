@@ -115,3 +115,39 @@ Two ways out, both needing a decision:
   curve. That drops "elbow angle at release 14–30°" as a criterion.
 
 Neither is mine to pick.
+
+## Correction: the hold is inside 61 N·m through 106 ms
+
+The section above says the elbow is only holdable to 60 ms. That is wrong —
+it read the +59.4 N·m at 60 ms as the end of the window, but the hold then
+*falls*: +35.2 N·m at 90 ms and +20.7 N·m at 106 ms. All three are inside the
+61 N·m flexion limit. The hold only leaves the limit after 106 ms (−82.8 at
+115 ms, −369.0 at 126 ms), which is exactly where the reference starts
+extending.
+
+Decomposing the humerus angular velocity over 60–106 ms:
+
+| t (ms) | humerus ω | IR component | swing | trunk ω | ER angle |
+|---|---|---|---|---|---|
+| 60 | 2,025 | −1,157 | 267 | 1,314 | 145.3 |
+| 75 | 1,567 | −900 | 82 | 1,247 | 160.7 |
+| 90 | 1,240 | −912 | 72 | 1,043 | 173.9 |
+| 100 | 990 | −724 | 72 | 910 | 182.7 |
+| 106 | 860 | +26 | 73 | 845 | 185.2 |
+
+Against the published values:
+
+- **Trunk rotation** 1,314 °/s at 60 ms against Fleisig's 1,233 ± 86 °/s peak
+  at 0.50T: +0.94 SD, inside.
+- **External rotation angle** 166° at 0.62T against 165 ± 11°, and 185.2° at
+  0.81T against 179 ± 8°: inside, the second at +0.8 SD.
+- **Swing** (horizontal adduction plus abduction) is 267 °/s at 60 ms and
+  72–82 °/s after, so it is not a contributor.
+- **IR component** −1,157 °/s at 60 ms is external rotation, and it follows
+  from the ER angle targets; Fleisig publishes no ER rate to compare it to.
+
+So no component is outside its research range, and the hold is inside the
+flexion limit for the whole 60–106 ms window. The reference is not the
+problem after all, and the free elbow's early opening has to come from the
+acceleration term rather than the velocity term. That is the next thing to
+measure.
