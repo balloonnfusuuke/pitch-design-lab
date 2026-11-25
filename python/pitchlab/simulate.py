@@ -1123,12 +1123,34 @@ def _simulate_grip(
     return result
 
 
+# The overlay font is not part of the model. Try the Linux path first, then the
+# Windows and macOS ones, and fall back to PIL's bitmap font so the render never
+# fails on a machine that has none of them.
+_FONT_PATHS = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "C:/Windows/Fonts/segoeuib.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+)
+
+
+def _stamp_font(size: int):
+    from PIL import ImageFont
+
+    for path in _FONT_PATHS:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
 def _stamp(image: np.ndarray, lines: list[str], accent: bool = False) -> np.ndarray:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
     canvas = Image.fromarray(image)
     draw = ImageDraw.Draw(canvas)
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
+    font = _stamp_font(22)
     fill = (255, 214, 96) if accent else (244, 240, 230)
     y = 14
     for line in lines:

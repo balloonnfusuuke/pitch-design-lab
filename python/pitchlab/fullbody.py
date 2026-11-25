@@ -319,8 +319,6 @@ PLANT_PRESS_M = 0.008
 # off; the ground force is then the root wrench of the inverse dynamics,
 # shared between the feet by the lever rule on the COM. Kept for comparison.
 BODY_MODES = ("grounded", "braced", "guided")
-# Braced mode with the pelvis translation on computed torque as well.
-BRACED_PELVIS_DRIVE = True
 
 
 def _finger_angle(model: mujoco.MjModel, data: mujoco.MjData, finger: str, flex: float) -> None:
@@ -1700,10 +1698,6 @@ def simulate_delivery(
             err = quat_log(quat_mul(quat_conj(q_pel), ref.pelvis["quat"][i]))
             sq_err += float(err @ err)
             n_err += 1
-            if BRACED_PELVIS_DRIVE:
-                e_pel = np.array(ref.pelvis["pos"][i], dtype=float) - data.qpos[pq : pq + 3]
-                ed_pel = np.array(ref.pelvis["vel"][i], dtype=float) - data.qvel[pv : pv + 3]
-                scratch.qacc[pv : pv + 3] = ref.pelvis["acc"][i] + kp * e_pel + kd * ed_pel
         else:
             scratch.qacc[pv : pv + 3] = ref.pelvis["acc"][i]
             scratch.qacc[pv + 3 : pv + 6] = ref.pelvis["a"][i]
@@ -1845,22 +1839,16 @@ def simulate_delivery(
                     tau_b = tau_b * (hip_cap / hip_n)
                 v0 = int(J.v[name])
                 data.qfrc_applied[v0 : v0 + 3] = tau_b
-            if not BRACED_PELVIS_DRIVE:
-                data.qfrc_applied[pv : pv + 3] = 0.0
-                q_pel = data.qpos[pq + 3 : pq + 7]
-                err_pel = quat_log(quat_mul(quat_conj(q_pel), ref.pelvis["quat"][i]))
-                w_pel = data.qvel[pv + 3 : pv + 6]
-                tau_pel = kp_leg * err_pel + kd_leg * (ref.pelvis["w"][i] - w_pel)
-                n_pel = float(np.linalg.norm(tau_pel))
-                pel_cap = PELVIS_ANG_LIMIT_NM * brace
-                if n_pel > pel_cap:
-                    tau_pel *= pel_cap / n_pel
-                data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
-            else:
-                tau_pel = data.qfrc_applied[pv + 3 : pv + 6].copy()
-                n_pel = float(np.linalg.norm(tau_pel))
-                if n_pel > PELVIS_ANG_LIMIT_NM:
-                    data.qfrc_applied[pv + 3 : pv + 6] = tau_pel * (PELVIS_ANG_LIMIT_NM / n_pel)
+            data.qfrc_applied[pv : pv + 3] = 0.0
+            q_pel = data.qpos[pq + 3 : pq + 7]
+            err_pel = quat_log(quat_mul(quat_conj(q_pel), ref.pelvis["quat"][i]))
+            w_pel = data.qvel[pv + 3 : pv + 6]
+            tau_pel = kp_leg * err_pel + kd_leg * (ref.pelvis["w"][i] - w_pel)
+            n_pel = float(np.linalg.norm(tau_pel))
+            pel_cap = PELVIS_ANG_LIMIT_NM * brace
+            if n_pel > pel_cap:
+                tau_pel *= pel_cap / n_pel
+            data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
         for name, tau in applied_distal.items():
             data.qfrc_applied[int(J.v[name])] = tau
         if yield_now:
