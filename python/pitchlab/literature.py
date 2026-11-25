@@ -477,7 +477,13 @@ def _build(dev: _Deviations, height_m: float, mass_kg: float, fs: float, fit_dt:
     vel = np.empty(n - i0)
     y[0] = y_fc
     vel[0] = v_fc
-    brake_peak = v_fc * math.pi / (2.0 * max(T, 1e-3))
+    # The brake is MacWilliams' measured landing AP, not a half-sine chosen to
+    # stop the hip at release. A half-sine that cancels v_fc over the cycle
+    # needs 2.8 g, four times the 0.72 BW the plate measured, and a free pelvis
+    # cannot follow it (iter20: pelvis 4.0 m/s at release against 0.37). With
+    # the measured force the hip is still moving at release, which is what a
+    # pitcher does; the lead leg's reach, not the clock, is what stops it.
+    brake_peak = LANDING_AP_BW * _G
     for i in range(n - i0 - 1):
         t = float(time[i0 + i])
         acc = -brake_peak * math.sin(math.pi * t / T) if 0.0 <= t <= T else 0.0
