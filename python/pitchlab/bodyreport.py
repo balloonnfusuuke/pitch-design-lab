@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from pitchlab.fullbody import DeliveryResult
-from pitchlab.kinetics import FLEISIG, OBP_POI
+from pitchlab.kinetics import FLEISIG, LOAD_REFERENCE, OBP_POI, ROACH_CUTOFF_HZ
 from pitchlab.motion import Motion
 from pitchlab.report import REFERENCES, plate_break_inches
 
@@ -22,17 +22,21 @@ class Criterion:
     unit: str
     lo: float
     hi: float
+    source: str = ""
 
 
 # Agreed stage-1 targets for the four-seam at the default pitch / population mean.
+# The load rows are judged against Roach 2013 (25 Hz) for the shoulder and
+# Fleisig 1995 for the elbow: Roach's supplement, which would carry the elbow
+# value, is not reachable, so the elbow stays on Fleisig and says so.
 CRITERIA = (
     Criterion("release angle, vertical", "°", -5.0, 0.0),
     Criterion("release angle, lateral", "°", -5.0, 5.0),
     Criterion("ball speed", "m/s", 37.5, 41.7),
     Criterion("spin rate", "rpm", 2100.0, 2500.0),
     Criterion("spin axis, minutes from 1:00", "min", -30.0, 30.0),
-    Criterion("shoulder IR moment / reference", "×", 0.0, 1.5),
-    Criterion("elbow varus moment / reference", "×", 0.0, 1.5),
+    Criterion("shoulder IR moment / reference", "×", 0.0, 1.5, "Roach 2013, 206 ± 42 N·m, 25 Hz"),
+    Criterion("elbow varus moment / reference", "×", 0.0, 1.5, "Fleisig 1995, 64 ± 12 N·m, 13.4 Hz"),
 )
 
 
@@ -45,14 +49,27 @@ def _clock_minutes(clock: str) -> float:
 def _load_reference(r: DeliveryResult, key: str) -> tuple[float, str]:
     if key in r.obp_loads:
         return r.obp_loads[key][0], "same pitch, source inverse dynamics"
-    return FLEISIG[key].mean, "Fleisig 1995"
+    source, mean, _ = LOAD_REFERENCE[key]
+    return mean, source
 
 
 def _model_load(r: DeliveryResult, key: str) -> float:
-    """Model peak processed like its reference: OBP's 20 Hz, or Fleisig's 13.4 Hz."""
-    if key in r.obp_loads or key not in r.fleisig_loads:
+    """Model peak processed like its reference: OBP's 20 Hz, Roach's 25 Hz, or Fleisig's 13.4 Hz."""
+    if key in r.obp_loads:
         return r.loads[key][0]
-    return r.fleisig_loads[key][0]
+    _, _, cutoff = LOAD_REFERENCE[key]
+    if cutoff == ROACH_CUTOFF_HZ and key in r.roach_loads:
+        return r.roach_loads[key][0]
+    if key in r.fleisig_loads:
+        return r.fleisig_loads[key][0]
+    return r.loads[key][0]
+
+
+def fleisig_ratio(r: DeliveryResult, key: str) -> float:
+    """The same model peak against Fleisig 1995, kept as a reference row only."""
+    if key in r.fleisig_loads:
+        return r.fleisig_loads[key][0] / FLEISIG[key].mean
+    return r.loads[key][0] / FLEISIG[key].mean
 
 
 def criteria_values(r: DeliveryResult) -> dict[str, float]:
@@ -77,19 +94,22 @@ def criteria_rows(results: list[DeliveryResult]) -> list[dict]:
         rows.append({
             "criterion": c.name, "unit": c.unit, "lo": c.lo, "hi": c.hi, "mean": mean,
             "sd": float(np.std(v)) if len(v) > 1 else float("nan"), "n": len(v),
-            "pass": bool(c.lo <= mean <= c.hi),
+            "pass": bool(c.lo <= mean <= c.hi), "source": c.source,
         })
     return rows
 
 
 def format_criteria(rows: list[dict], video_note: str = "manual check of the rendered video") -> str:
     overall = "FAIL" if any(not row["pass"] for row in rows) else "PASS"
-    lines = [f"overall: {overall}", f"{'criterion':32} {'target':>20} {'result':>18}  verdict"]
+    lines = [f"overall: {overall}", f"{'criterion':32} {'target':>20} {'result':>18}  verdict  source"]
     for row in rows:
         sd = f" ± {row['sd']:.1f}" if not math.isnan(row["sd"]) else ""
         target = f"{row['lo']:g} to {row['hi']:g} {row['unit']}"
         result = f"{row['mean']:.1f}{sd}"
-        lines.append(f"{row['criterion']:32} {target:>20} {result:>18}  {'PASS' if row['pass'] else 'FAIL'}")
+        lines.append(
+            f"{row['criterion']:32} {target:>20} {result:>18}  {'PASS' if row['pass'] else 'FAIL':7}  "
+            f"{row.get('source', '')}"
+        )
     lines.append(f"{'motion looks natural on video':32} {'—':>20} {'—':>18}  {video_note}")
     return "\n".join(lines)
 
@@ -127,6 +147,14 @@ def independent_rows(r: DeliveryResult) -> list[dict]:
         elif finger in r.finger_force_n:
             add(f"{finger} force, last 15 ms", r.finger_force_n[finger], mean - 2 * sd, mean + 2 * sd, "N",
                 f"Kinoshita 2017, {mean:g} ± {sd:g} N")
+    # Reference only: the same peaks against Fleisig 1995, not part of the verdict.
+    for key in ("shoulder IR moment", "elbow varus moment"):
+        ratio = fleisig_ratio(r, key)
+        rows.append({
+            "criterion": f"{key} / Fleisig 1995", "mean": ratio, "lo": 0.0, "hi": 1.5, "unit": "×",
+            "source": "reference row, not counted in the verdict",
+            "sd": float("nan"), "n": 1, "pass": bool(ratio <= 1.5), "report_only": True,
+        })
     # No published SD: reported, not judged.
     frac = ir_ms / rel if rel else float("nan")
     rows.append({

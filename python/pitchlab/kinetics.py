@@ -32,6 +32,25 @@ FLEISIG = {
     "shoulder compression": Published(1090.0, 110.0, "N", "Fleisig 1995, after release"),
 }
 
+# Roach, Venkadesan, Rainbow & Lieberman, Nature 498:483 (2013), Supplementary
+# Note 23: 20 trained throwers, kinetics from a 25 Hz low-pass. The shoulder
+# internal-rotation moment is the peak opposing torque during arm-cocking, the
+# same quantity Fleisig reports, but measured with a filter whose cutoff is
+# stated and whose kinematics are internally consistent.
+#
+# The supplement's elbow value is not reachable (Springer blocks automated
+# access), so the elbow criterion stays on Fleisig 1995 and the report says so.
+ROACH = {
+    "shoulder IR moment": Published(206.0, 42.0, "N·m", "Roach 2013, Nature 498:483, Suppl. Note 23, 25 Hz"),
+    "internal rotation": Published(4290.0, 0.0, "deg/s", "Roach 2013, Suppl. Note 23, 25 Hz"),
+}
+ROACH_CUTOFF_HZ = 25.0
+# Which source each load criterion is judged against, and at which cutoff.
+LOAD_REFERENCE = {
+    "shoulder IR moment": ("Roach 2013", ROACH["shoulder IR moment"].mean, ROACH_CUTOFF_HZ),
+    "elbow varus moment": ("Fleisig 1995", FLEISIG["elbow varus moment"].mean, 13.4),
+}
+
 # OBP point-of-interest columns that measure the same quantities.
 OBP_POI = {
     "pelvis": "max_pelvis_rotational_velo",

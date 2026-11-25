@@ -115,10 +115,11 @@ WRIST_EXTENSION_AT_MER_DEG = 41.5
 TRAIL_KNEE_RELEASE_DEG = 45.0
 # Knee extension rate at which the pivot foot leaves the mound. The foot
 # cannot stay planted past this: the extension the planted constraint demands
-# grows without bound as the leg straightens. 800 °/s is fitted, chosen so the
-# trail knee stays inside the human range; the lead knee reaches about
-# 1000 °/s in a pitch, so the trail knee is held below that.
-TRAIL_LIFTOFF_RATE_DEG_S = 800.0
+# grows without bound as the leg straightens. FITTED to the research peak:
+# the trail knee's peak angular velocity is 145 ± 63 °/s, so the foot leaves
+# when the planted geometry would demand 208 °/s (mean + 1 SD). 800 °/s let
+# the planted geometry reach −439 °/s before liftoff, three times the peak.
+TRAIL_LIFTOFF_RATE_DEG_S = 208.0
 # Where the smooth saturation of the trail leg's length starts, as a fraction
 # of the leg. Below it the planted foot is exactly on the rubber; above it the
 # radius approaches the leg's length asymptotically, so the knee angle never
@@ -217,7 +218,11 @@ def _targets(T: float, dev: _Deviations, t0: float, t1: float) -> dict[str, tupl
             tg(A, MER_FRAC * T, 179.0, 8.0, F),
             Target(R, MER_FRAC * T, 0.0, 300.0, F + " (time of the maximum)"),
             tg(A, T, 105.0, 5.0, "Fleisig dissertation review, 100–110° at release"),
-            tg(R, 1.03 * T, -7511.0, 1140.0, F),
+            # Roach 2013 (25 Hz) measures 4,290 °/s. Fleisig's 7,511 °/s cannot
+            # come from 13.4 Hz-filtered positions: filtering this reference's
+            # own kinematics at 13.4 Hz drops its peak from 7,519 to 4,362 °/s.
+            # Roach quotes no SD, so the spread is Fleisig's relative 15.2%.
+            tg(R, 1.03 * T, -4290.0, 651.0, "Roach 2013, Suppl. Note 23, 25 Hz"),
             Target(D, 1.03 * T, 0.0, 1.0e6, F + " (time of the peak)"),
             tg(A, COMPRESSIVE_FRAC * T, 64.0, 35.0, K),
             Target(A, T + 0.03, 15.0, 20.0, ASSUMED + ": internal rotation runs out over ~20 ms after its peak"),

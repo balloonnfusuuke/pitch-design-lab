@@ -142,8 +142,18 @@ REFINE = (
 )
 SIM_SPEED = (39.6, 1.0)  # m/s, middle of stage 1's 37.5–41.7
 RELEASE_TIMING_MS = 2.0
-# Fleisig et al. (1995), same 26 pitchers as the kinematics: mean ± SD, N·m.
-KINETICS = {"shoulder IR moment": (67.0, 11.0), "elbow varus moment": (64.0, 12.0)}
+# Load targets for the fit, each at its own source's cutoff. Shoulder: Roach
+# 2013 (25 Hz). Elbow: Fleisig 1995 (13.4 Hz), because Roach's supplement is
+# not reachable and the elbow criterion stays on Fleisig.
+KINETICS = {
+    "shoulder IR moment": (206.0, 42.0, "roach"),
+    "elbow varus moment": (64.0, 12.0, "fleisig"),
+}
+
+
+def _load(r, key: str) -> float:
+    _, _, source = KINETICS[key]
+    return getattr(r, f"{source}_loads")[key][0]
 
 
 def sim_residuals(z: np.ndarray, use_kinetics: bool = True) -> tuple[np.ndarray, object]:
@@ -158,7 +168,7 @@ def sim_residuals(z: np.ndarray, use_kinetics: bool = True) -> tuple[np.ndarray,
         (r.release_ms - r.obp_release_ms) / RELEASE_TIMING_MS,
     ]
     if use_kinetics:
-        extra += [(r.fleisig_loads[k][0] - m) / sd for k, (m, sd) in KINETICS.items()]
+        extra += [(_load(r, k) - m) / sd for k, (m, sd, _) in KINETICS.items()]
     over = np.maximum(np.abs(z) - Z_LIMIT, 0.0)
     return np.concatenate([z, 10.0 * over, extra]), r
 
@@ -190,7 +200,7 @@ def refine(z: np.ndarray, iterations: int = 6, step: float = 0.1, log=print, use
             break
         log(f"refine {it}: cost {r @ r:.2f}  prior {np.sum(z * z):.2f}  launch {res.launch_deg:+.1f}/"
             f"{res.launch_horizontal_deg:+.1f}  speed {res.speed_m_s:.1f}  release {res.release_ms - res.obp_release_ms:+.1f} ms  "
-            f"loads13 {res.fleisig_loads['shoulder IR moment'][0]:.0f}/{res.fleisig_loads['elbow varus moment'][0]:.0f}")
+            f"loads {_load(res, 'shoulder IR moment'):.0f}/{_load(res, 'elbow varus moment'):.0f}")
     return z
 
 
@@ -251,7 +261,7 @@ def main() -> None:
         "z": [round(float(v), 4) for v in z],
         "labels": p["labels"],
     }
-    PITCHER_FILE.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    PITCHER_FILE.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({k: out[k] for k in ("means_proxy", "pitcher_proxy")}, indent=1))
     for label, v in sorted(zip(p["labels"], z), key=lambda a: -abs(a[1])):
         print(f"{v:+.2f}  {label}")

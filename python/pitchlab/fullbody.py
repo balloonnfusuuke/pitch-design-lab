@@ -91,6 +91,13 @@ SERVO_HZ = 40.0
 T0_S = -0.06
 AFTER_RELEASE_S = 0.10
 FLEISIG_CUTOFF_HZ = 13.4  # Fleisig dissertation, kinetics methods
+ROACH_CUTOFF_HZ = 25.0  # Roach et al. 2013, Nature 498:483, Suppl. Note 23
+# Passive restraint at the end of external rotation. Stoughton (2013), Ohio
+# State MS thesis Table 12: 17.12 ± 7.95 N·m/rad at the range end in 90°
+# abduction, i.e. 0.299 N·m/deg. It engages at Fleisig's mean maximum external
+# rotation (179°), the end of the range his throwers reach.
+PASSIVE_ER_NM_PER_DEG = 0.299
+PASSIVE_ER_ONSET_DEG = 179.0
 # Hand frame of `simulate._finger_xml` (fingers +X, palm normal +Z, thumb −Y)
 # mounted in the wrist body (hand long axis −Z, palm normal +Y, thumb +X).
 HAND_MOUNT = np.array([[0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]])
@@ -147,6 +154,9 @@ class DeliveryResult:
     push_off_ms: float = 0.0  # finger roll ends here: peak speed of the palm-held ball point
     # Same loads low-passed like Fleisig et al. (1995): 13.4 Hz, Winter's dual-pass 2nd order.
     fleisig_loads: dict[str, tuple[float, float]] = field(default_factory=dict)
+    # Same loads low-passed like Roach et al. (2013): 25 Hz. This is the set the
+    # shoulder criterion is judged on; `fleisig_loads` stays as a reference row.
+    roach_loads: dict[str, tuple[float, float]] = field(default_factory=dict)
     # Peak resultant force of each finger pad in the last 15 ms before the ball leaves.
     finger_force_n: dict[str, float] = field(default_factory=dict)
     # Same contacts split the way Kinoshita reports them: resultant near −8 ms,
@@ -1819,6 +1829,18 @@ def simulate_delivery(
         mujoco.mj_inverse(inverse_model, scratch)
         data.qfrc_applied[:] = 0.0
         data.qfrc_applied[J.skeleton] = scratch.qfrc_inverse[J.skeleton]
+        # Passive restraint at the end of external rotation, about the humeral
+        # long axis. The gh ball joint's generalised force is expressed in the
+        # humerus body frame, whose z axis is that long axis, so the restraint
+        # is one component. Positive drives internal rotation, so it resists ER.
+        if PASSIVE_ER_NM_PER_DEG > 0.0:
+            R_up_now = _rot(data, bids["upper_trunk"])
+            fer_now = fleisig_er_deg(
+                R_up_now[:, 1], R_up_now[:, 2],
+                data.site_xpos[sid["shoulder"]], data.site_xpos[sid["elbow"]], data.site_xpos[sid["wrist"]],
+            )
+            if fer_now > PASSIVE_ER_ONSET_DEG:
+                data.qfrc_applied[int(J.v["gh"]) + 2] += PASSIVE_ER_NM_PER_DEG * (fer_now - PASSIVE_ER_ONSET_DEG)
         root_force = scratch.qfrc_inverse[pv : pv + 3].copy()
         if braced_now:
             for name in KINEMATIC_HINGES:
@@ -2339,6 +2361,11 @@ def _summarize(grip, motion, body, ref, s, v, w, pos, release_step, min_finger, 
             "shoulder IR moment": load_peak("ir_moment", FLEISIG_CUTOFF_HZ),
             "elbow varus moment": load_peak("varus", FLEISIG_CUTOFF_HZ),
             "shoulder compression": load_peak("sh_comp", FLEISIG_CUTOFF_HZ),
+        },
+        roach_loads={
+            "shoulder IR moment": load_peak("ir_moment", ROACH_CUTOFF_HZ),
+            "elbow varus moment": load_peak("varus", ROACH_CUTOFF_HZ),
+            "shoulder compression": load_peak("sh_comp", ROACH_CUTOFF_HZ),
         },
         obp_loads=dict(motion.reference_loads),
         hand_speed_at_release_m_s=hand_speed,
