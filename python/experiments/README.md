@@ -225,3 +225,34 @@ angle, only resist its motion. The reference elbow curve stays a comparison.
 
 Acceptance for the next run: extension starts near 106 ms, elbow at release
 14–30°, elbow varus ≤ 96 N·m (1.5 × Fleisig 64 N·m at 13.4 Hz).
+
+## iter32: the one-sided muscles, implemented and measured
+
+`iter32_one_sided_muscles.patch` implements the design above. It works as a
+mechanism — the elbow holds, extends, and the extensor brakes it — but the
+timing is wrong and it breaks a test, so it was reverted.
+
+| t (ms) | elbow | reference | varus |
+|---|---|---|---|
+| 0 | 87.0 | 87.0 | 35.6 |
+| 30 | 86.7 | 85.4 | 90.7 |
+| 45 | 86.7 | 89.6 | 139.8 |
+| 60 | 85.7 | 95.8 | 126.9 |
+| 75 | 79.5 | 98.3 | 61.9 |
+| 90 | 67.5 | 92.6 | 29.2 |
+| 106 | 53.8 | 77.8 | 131.6 |
+| 120 | 42.9 | 46.9 | 232.3 |
+| 133.7 | 57.1 | 21.1 | 186.6 |
+
+- Extension starts at about 55 ms, not 106 ms.
+- Elbow at release 57.1°, not 14–30°.
+- Varus peaks at 246.3 N·m, not ≤ 96.
+- `test_ball_leaves_the_fingertips` fails: forward velocity 24.0 m/s against
+  the 25.0 m/s floor.
+
+The mechanism is right but the flexor brake arrives too late. Its command is
+`qd < 0`, so it only starts building once the elbow is already extending, and
+the 20 ms activation lag then lets 30° of extension through before the brake
+bites. The next change is an angle-dependent flexor command — active while
+the elbow is still flexed, not only once it is extending — which still uses
+only the current angle and angular velocity.

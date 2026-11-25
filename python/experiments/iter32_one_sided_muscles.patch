@@ -1,0 +1,59 @@
+diff --cc python/pitchlab/fullbody.py
+index bf9242f,b577d13..0000000
+--- a/python/pitchlab/fullbody.py
++++ b/python/pitchlab/fullbody.py
+@@@ -260,6 -260,6 +260,11 @@@ ELBOW_EXT_LIMIT_NM = 52.
+  # moment and its acceleration follows from the coupled dynamics. The reference
+  # elbow curve becomes a comparison, not a target.
+  ELBOW_FLEX_MOMENT_NM = 61.0
+++# Holzbaur 2005: elbow extension moment-generating capacity 52 N.m.
+++ELBOW_EXT_MOMENT_NM = 52.0
+++# First-order muscle activation time constant. A modelling choice for
+++# activation, not a measured elbow value.
+++ELBOW_ACT_TAU_S = 0.020
+  # Holzbaur 2005: supination moment-generating capacity is 8 N·m with the arm
+  # in neutral rotation at 0° of elbow flexion. Pronation's peak is only in
+  # their Figure 5B, so it is capped at that same stated magnitude.
+@@@ -1606,6 -1599,6 +1611,8 @@@ def simulate_delivery
+      carry_local = R_palm.T @ (data.qpos[bq : bq + 3] - data.site_xpos[palm_sid])
+      carry_rot = R_palm.T @ _rot(data, ball_bid)
+      state = (data.qpos.copy(), data.qvel.copy())
+++    a_flex = 0.0
+++    a_ext = 0.0
+      release = push_off_time(model, data, J, ref, carry_local, palm_sid)
+      data.qpos[:], data.qvel[:] = state
+      mujoco.mj_forward(model, data)
+@@@ -1904,13 -1897,13 +1911,17 @@@
+                  tau_pel *= pel_cap / n_pel
+              data.qfrc_applied[pv + 3 : pv + 6] = tau_pel
+          if elbow_free:
+--            # The elbow is torque-driven, not acceleration-driven. Its moment
+--            # is the flexion the flexors can hold; the extension comes from
+--            # the proximal segments (Roach 2013). Solving for the acceleration
+--            # that matches this moment is not usable here: mj_inverse carries
+--            # the ground-contact constraint force, which put a spurious
+--            # -741 N.m bias on the elbow and collapsed the arm.
+--            applied_distal["elbow"] = ELBOW_FLEX_MOMENT_NM
+++            # Two one-sided elbow muscles. Each pulls only, so the dof can
+++            # never be driven in a direction a muscle cannot pull: the flexor
+++            # resists extension up to 61 N.m and the extensor resists flexion
+++            # up to 52 N.m. Activation is first order and the command uses
+++            # only the current angle and angular velocity, so this resists
+++            # motion instead of tracking the reference curve.
+++            qd_e = float(data.qvel[J.v["elbow"]])
+++            step = model.opt.timestep / ELBOW_ACT_TAU_S
+++            a_flex += (float(qd_e < 0.0) - a_flex) * step
+++            a_ext += (float(qd_e > 0.0) - a_ext) * step
+++            applied_distal["elbow"] = a_flex * ELBOW_FLEX_MOMENT_NM - a_ext * ELBOW_EXT_MOMENT_NM
+          for name, tau in applied_distal.items():
+              data.qfrc_applied[int(J.v[name])] = tau
+          if yield_now:
+@@@ -1918,7 -1911,7 +1929,7 @@@
+              elbow_raw = float(scratch.qfrc_inverse[elbow_i])
+              # When the elbow is free the solved torque is already the flexion
+              # moment, inside the box; clipping it would undo the solve.
+--            elbow_applied = ELBOW_FLEX_MOMENT_NM if elbow_free else _clip_distal("elbow", elbow_raw)
+++            elbow_applied = applied_distal["elbow"] if elbow_free else _clip_distal("elbow", elbow_raw)
+              data.qfrc_applied[elbow_i] = elbow_applied
+              applied_distal["elbow"] = elbow_applied
+              distal_raw["elbow"].append(elbow_raw)
