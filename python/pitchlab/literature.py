@@ -115,11 +115,19 @@ WRIST_EXTENSION_AT_MER_DEG = 41.5
 TRAIL_KNEE_RELEASE_DEG = 45.0
 # Knee extension rate at which the pivot foot leaves the mound. The foot
 # cannot stay planted past this: the extension the planted constraint demands
-# grows without bound as the leg straightens. FITTED to the research peak:
-# the trail knee's peak angular velocity is 145 ± 63 °/s, so the foot leaves
-# when the planted geometry would demand 208 °/s (mean + 1 SD). 800 °/s let
-# the planted geometry reach −439 °/s before liftoff, three times the peak.
-TRAIL_LIFTOFF_RATE_DEG_S = 208.0
+# grows without bound as the leg straightens. 800 °/s is fitted, chosen so the
+# trail knee stays inside the human range; the lead knee reaches about
+# 1000 °/s in a pitch, so the trail knee is held below that.
+#
+# Lowering it to 208 °/s (the research peak, 145 ± 63) does bring the trail
+# knee's peak rate from −439 to −257 °/s, but it makes the foot leave 0.09 m
+# before foot contact, which shrinks the measured stride to 0.78 of height and
+# breaks the 0.79–0.87 invariant. The −439 °/s is the planted geometry at foot
+# contact, not a liftoff artefact: the pelvis is 0.64 m ahead of the trail hip
+# and 0.53 m above the ankle, so the leg is at 91% of its length and the next
+# 0.195 m of pelvis travel would need 0.99 m of leg. Fixing the rate needs the
+# pelvis's forward travel reduced, not the threshold.
+TRAIL_LIFTOFF_RATE_DEG_S = 800.0
 # Where the smooth saturation of the trail leg's length starts, as a fraction
 # of the leg. Below it the planted foot is exactly on the rubber; above it the
 # radius approaches the leg's length asymptotically, so the knee angle never
