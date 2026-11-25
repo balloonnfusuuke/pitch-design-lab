@@ -44,3 +44,36 @@ Two separate causes, both measured.
 
 Cause 2 has to be fixed in the reference's shoulder and trunk kinematics
 before the elbow can be freed. That is the next piece of work.
+
+## Where the reference rebuild has to start
+
+Measured on iter25, with every joint acceleration zeroed so only the velocity
+terms remain (the "static hold" the elbow muscles would need):
+
+| t (ms) | humerus ω (°/s) | elbow hold (N·m) |
+|---|---|---|
+| 60 | 2,025 | +59.4 |
+| 90 | 1,240 | +35.2 |
+| 106 | 860 | +20.7 |
+| 115 | 2,932 | −82.8 |
+| 120 | 4,407 | −256.1 |
+| 126 | 5,520 | −369.0 |
+| 130 | 5,475 | −282.7 |
+
+Two consequences.
+
+1. **"Keep the centrifugal term under 61 N·m" cannot be met at the published
+   shoulder speed.** The hold scales with ω², so 61 N·m at 126 ms would need
+   the humerus at 2,244 °/s. Fleisig 1995 reports 7,511 °/s and Roach 2013
+   4,290 °/s. The elbow therefore has to extend under the proximal drive, as
+   Roach describes; the thing to match is the *timing* of that extension, not
+   the size of the holding torque.
+
+2. **The reference's shoulder acceleration is the actual driver.** The gh
+   ball joint's angular acceleration reaches 320,000 °/s² at 115 ms and
+   697,000 °/s² at 148 ms. That is what throws the free elbow open at 30 ms
+   instead of 106 ms, and it is a property of the kinematic fit, not of any
+   published curve — Fleisig and Escamilla report angles and angular
+   velocities, not accelerations. Smoothing the shoulder and trunk curves so
+   their accelerations are consistent with the 206 N·m shoulder limit is the
+   first step of the rebuild.
