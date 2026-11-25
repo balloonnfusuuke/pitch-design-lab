@@ -108,6 +108,29 @@ PULP_DAMPING = 1.2
 CONTACT_SOLREF = "0.004 1"
 CONTACT_SOLIMP = "0.92 0.97 0.001 0.5 2"
 
+# Fingertip pad shear. The pad is not rigid tangentially. The subcutaneous
+# tissue shears under the friction the ball applies, so the pad keeps carrying
+# shear after a rigid sphere would have slipped, and it gives the shear back
+# when the ball leaves. That is the mechanism a pitcher uses to put spin on the
+# ball with a normal force he can survive (Kinoshita 2017: ~90 N peak).
+#
+# Research basis for the range: Nakazawa, Ikeura & Inooka, Biol Cybern
+# 82:207-214 (2000) measured index-finger shear stiffness at 0.5-1.0 N/mm at
+# 1 N normal load and showed it rises with the normal load, roughly with the
+# contact area. At the ~90 N the ball puts on the pad the contact area is about
+# 1.5 cm^2 (Kinoshita 2017, pad contact), so the stiffness is an order of
+# magnitude above the 1 N value. Dzidek et al., PNAS 114:10864 (2017) measured
+# the pad shear displacement at which a loaded pad starts to slip at 1-3 mm.
+#
+# PAD_SHEAR_STIFFNESS_N_PER_M and PAD_SHEAR_TRAVEL_M are FITTED inside those
+# published ranges, not read off a table: 30 N/mm puts the 90 N pad load at
+# 3 mm of shear, the top of Dzidek's slip range. PAD_SHEAR_DAMPING is fitted
+# for a settling time short against the 4-8 ms the ball is on the pad.
+PAD_SHEAR_STIFFNESS_N_PER_M = 30000.0
+PAD_SHEAR_TRAVEL_M = 0.0030
+PAD_SHEAR_DAMPING = 2.0
+PAD_SHEAR_MASS_KG = 0.004
+
 # Kinoshita, Obata, Nasu, Kadota, Matsuo, Fleisig, Hum Mov Sci 54:172–181 (2017),
 # and the ISBS 2014 precursor: index and middle resultant force second peaks are
 # about 90–96 N (middle 89.6 ± 18.5 N at 8 ms before release; index second peak

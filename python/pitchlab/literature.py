@@ -108,6 +108,24 @@ WRIST_RATE = (2954.0, 789.0, 0.003)
 # wrist on the unloaded reference torque the hand is pushed back ~9°, and
 # 41.5° puts nominal launch at about −2.6°.
 WRIST_EXTENSION_AT_MER_DEG = 41.5
+# Trail knee flexion at ball release. 推測: the studies this repository uses
+# tabulate the lead knee (Fleisig Table 2: 51° at FC, 33° at release) and the
+# trail hip, not the trail knee. 45° keeps the trailing foot behind and below
+# the hip and inside the human knee range.
+TRAIL_KNEE_RELEASE_DEG = 45.0
+# Knee extension rate at which the pivot foot leaves the mound. The foot
+# cannot stay planted past this: the extension the planted constraint demands
+# grows without bound as the leg straightens. 800 °/s is fitted, chosen so the
+# trail knee stays inside the human range; the lead knee reaches about
+# 1000 °/s in a pitch, so the trail knee is held below that.
+TRAIL_LIFTOFF_RATE_DEG_S = 800.0
+# Where the smooth saturation of the trail leg's length starts, as a fraction
+# of the leg. Below it the planted foot is exactly on the rubber; above it the
+# radius approaches the leg's length asymptotically, so the knee angle never
+# reaches the arccos singularity. 0.995 is fitted: it leaves the foot 6 mm
+# above the mound at maximum knee height, where the reference's pelvis is 6 mm
+# too high for the leg.
+TRAIL_SATURATION = 0.995
 ASSUMED = "assumed, unpublished"
 F = "Fleisig dissertation Table 2"
 K = "Fleisig et al. 1995 kinetics instants"
@@ -531,42 +549,60 @@ def _build(dev: _Deviations, height_m: float, mass_kg: float, fs: float, fit_dt:
 
     mid_hip = lead_hip + x_pel * hip_half
     rear_hip = mid_hip + x_pel * hip_half
-    # Pivot foot stays on the rubber (y <= 0). The joint sits one ankle-height
-    # above the mound so the sole can touch it.
-    rear_ankle = np.zeros((n, 3))
-    rear_ankle[:, 2] = ankle_h
-    off = rear_ankle - rear_hip
+    # Pivot (trail) foot. It is planted on the rubber through the push-off and
+    # then leaves the ground; it is never pinned there. MacWilliams et al.
+    # (1998) put the peak push-off AP force just before foot contact, so the
+    # foot is done pushing at FC. The reference's pelvis is 0.88 m from the
+    # rubber at FC against a 0.908 m leg, so the trail leg is already at 97% of
+    # its length there and cannot stay planted any longer: the foot leaves the
+    # ground at FC and the ankle then follows the hip at the reach the trail
+    # knee allows. That keeps the leg inside its length by construction, so
+    # `_knee` never has to clip a distance it cannot span.
+    planted = np.array([0.0, 0.0, ankle_h])
+    off = planted - rear_hip
     dist = np.linalg.norm(off, axis=1)
-    maxlen = 0.98 * (thigh + shank)
-    far = dist > maxlen
-    pulled = rear_hip[far] + off[far] * (maxlen / dist[far])[:, None]
-    # Never drag the pivot foot toward home. If the shortened point crosses
-    # the rubber, keep y = 0 and give up x instead.
-    pulled[:, 1] = np.minimum(pulled[:, 1], 0.0)
-    rear_ankle[far] = pulled
-    rear_ankle[:, 1] = np.minimum(rear_ankle[:, 1], 0.0)
-    # The length clamp turns on in one sample and the rear knee's second
-    # derivative spikes. Spread that onset over 40 ms. y stays on the rubber.
-    if fs >= 100.0:
-        kernel = np.ones(int(round(0.040 * fs)) | 1) 
-        kernel = kernel / kernel.sum()
-        for axis in (0, 2):
-            rear_ankle[:, axis] = np.convolve(rear_ankle[:, axis], kernel, mode="same")
-        rear_ankle[:, 1] = np.minimum(rear_ankle[:, 1], 0.0)
-    # The pivot foot stays on the rubber. The 40 ms average lifts the ankle
-    # about 1 cm at foot contact, and that gap is why the sole never met the
-    # mound. Horizontal smoothing stays; height is the sole.
-    rear_ankle[:, 2] = ankle_h
-    rear_ankle[:, 1] = np.minimum(rear_ankle[:, 1], 0.0)
+    u_off = off / np.maximum(dist, 1e-9)[:, None]
+    # While the foot is planted the trail knee angle is the geometry of the
+    # hip-to-rubber distance. Two things break that: the arccos singularity as
+    # the leg straightens, and the reference's pelvis sitting 6 mm too high at
+    # maximum knee height. The radius is therefore saturated smoothly at the
+    # leg's length (the foot gives back the 6 mm instead of the leg stretching)
+    # and the foot leaves the ground as soon as the planted constraint would
+    # need more than TRAIL_LIFTOFF_RATE_DEG_S of knee extension. After that the
+    # knee flexes to TRAIL_KNEE_RELEASE_DEG.
+    leg = thigh + shank
+    x = dist / leg
+    a = TRAIL_SATURATION
+    radius_planted = leg * np.where(x <= a, x, 1.0 - (1.0 - a) * np.exp(-(x - a) / (1.0 - a)))
+    knee_planted = np.arccos(np.clip((radius_planted**2 - thigh**2 - shank**2) / (2.0 * thigh * shank), -1.0, 1.0))
+    rate_planted = np.gradient(np.degrees(knee_planted), time)
+    # The foot can only leave after the crouch: before it, the knee is flexing
+    # and the leg is shortening, so a fast extension there is not a liftoff.
+    i_crouch = int(np.argmax(knee_planted))
+    fast = (rate_planted < -TRAIL_LIFTOFF_RATE_DEG_S) & (time > time[i_crouch])
+    i_off = int(np.argmax(fast)) if fast.any() else int(np.argmin(np.abs(time)))
+    t_off = float(time[i_off])
+    knee_off = float(knee_planted[i_off])
+    # Start the flexion from the rate the planted foot was giving the knee, so
+    # the ankle velocity is continuous at liftoff (reach() and the hip-to-
+    # rubber distance have the same slope there). A step would put a 1e6 °/s²
+    # spike on the trail knee.
+    rate_off = float(rate_planted[i_off])
+    knee_trail = knee_planted.copy()
+    post = time >= t_off
+    span = max(T - t_off, 1e-6)
+    u_post = np.clip((time[post] - t_off) / span, 0.0, 1.0)
+    h00 = 2.0 * u_post**3 - 3.0 * u_post**2 + 1.0
+    h10 = u_post**3 - 2.0 * u_post**2 + u_post
+    h01 = -2.0 * u_post**3 + 3.0 * u_post**2
+    knee_trail[post] = h00 * knee_off + h10 * (math.radians(rate_off) * span) + h01 * math.radians(
+        TRAIL_KNEE_RELEASE_DEG
+    )
+    reach_trail = np.sqrt(thigh**2 + shank**2 + 2.0 * thigh * shank * np.cos(knee_trail))
+    radius = np.where(post, reach_trail, radius_planted)
+    rear_ankle = rear_hip + u_off * radius[:, None]
     lead_knee_pt = _knee(lead_hip, lead_ankle, y_pel, thigh, shank)
     rear_knee = _knee(rear_hip, rear_ankle, y_pel, thigh, shank)
-    # Near full extension the triangle height's derivative blows up. The hinge
-    # only needs a continuous bend plane, so the marker is averaged over 40 ms.
-    if fs >= 100.0:
-        kernel = np.ones(int(round(0.040 * fs)) | 1)
-        kernel = kernel / kernel.sum()
-        for axis in range(3):
-            rear_knee[:, axis] = np.convolve(rear_knee[:, axis], kernel, mode="same")
 
     x_t = across(ang("shoulder_line"))
     thorax_prox = mid_hip + trunk * sup

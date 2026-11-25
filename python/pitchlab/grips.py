@@ -59,7 +59,7 @@ GRIPS: dict[str, Grip] = {
         # Unused by the full-body delivery. That path places the seams with
         # fourseam.four_seam_rotation. Kept so the hand-only model still has a pose.
         ball_euler_deg=(0.0, 8.0, 0.0),
-        depth_m=0.0,
+        depth_m=0.006,
         side_m=0.0,
     ),
     "curve": Grip(
@@ -75,7 +75,7 @@ GRIPS: dict[str, Grip] = {
         last_contact="middle",
         roll_fingers=("index", "middle"),
         ball_euler_deg=(35.0, 20.0, 15.0),
-        depth_m=0.0,
+        depth_m=0.006,
         side_m=0.0,
     ),
     "slider": Grip(
@@ -90,7 +90,7 @@ GRIPS: dict[str, Grip] = {
         last_contact="index",
         roll_fingers=("index",),
         ball_euler_deg=(10.0, -25.0, 20.0),
-        depth_m=0.0,
+        depth_m=0.006,
         side_m=-0.017,
     ),
     "changeup": Grip(

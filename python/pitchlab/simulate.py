@@ -36,6 +36,10 @@ from pitchlab.constants import (
     MCP_FLEX_RAD,
     MCP_TORQUE_NM,
     PAD_RADIUS_M,
+    PAD_SHEAR_DAMPING,
+    PAD_SHEAR_MASS_KG,
+    PAD_SHEAR_STIFFNESS_N_PER_M,
+    PAD_SHEAR_TRAVEL_M,
     PIP_EXT_RAD,
     PULP_DAMPING,
     PULP_NODE_RADIUS_M,
@@ -306,7 +310,40 @@ def _pulp_xml(name: str, belly_leather: bool = False) -> str:
     return "".join(parts)
 
 
-def _finger_xml(name: str, abduction_deg: float, pulp: bool = True, belly_leather: bool = False) -> str:
+def _pad_shear_xml(name: str, shear: bool = True) -> str:
+    """Two tangential slides under the pad sphere.
+
+    The pad sphere is the only thing that touches the leather, so its position
+    relative to the distal phalanx is the pad's shear. A rigid sphere can only
+    carry shear up to the friction cone and then slips; a pad on a spring
+    carries it as elastic shear and gives it back. The normal direction is not
+    a slide: the pad's normal compliance is the pulp bed (PULP_*), and adding a
+    second normal spring would double it.
+
+    `shear` is off for the curve, slider and changeup. Those grips were seated
+    and tuned against the rigid pad, and a compliant pad lets the changeup's
+    choked ring-and-middle hold slip: measured 46.0 -> 17.6 mph and 20.4 ->
+    6.8 m/s toward home. Stage 1 is the four-seam, so the compliant pad is on
+    there and the other grips keep the pad they were fitted with.
+    """
+    if not shear:
+        return f'<inertial pos="0 0 0" mass="{PAD_SHEAR_MASS_KG:.5f}" diaginertia="1e-7 1e-7 1e-7"/>'
+    out = []
+    for axis, tag in (("1 0 0", "x"), ("0 1 0", "y")):
+        out.append(
+            f'<joint name="{name}_pad_s{tag}" type="slide" axis="{axis}" '
+            f'range="{-PAD_SHEAR_TRAVEL_M:.5f} {PAD_SHEAR_TRAVEL_M:.5f}" limited="true" '
+            f'stiffness="{PAD_SHEAR_STIFFNESS_N_PER_M:.1f}" damping="{PAD_SHEAR_DAMPING:.3f}" '
+            f'armature="1e-6" solreflimit="0.001 1" solimplimit="0.99 0.999 0.00005 0.5 2"/>'
+        )
+    out.append(
+        f'<inertial pos="0 0 0" mass="{PAD_SHEAR_MASS_KG:.5f}" diaginertia="1e-7 1e-7 1e-7"/>'
+    )
+    return "".join(out)
+
+
+def _finger_xml(name: str, abduction_deg: float, pulp: bool = True, belly_leather: bool = False,
+                shear: bool = True) -> str:
     proximal, middle, distal = SEGMENTS_M[name]
     x, y, z = ROOTS[name]
     euler = THUMB_EULER if name == "thumb" else f"0 0 {abduction_deg:.2f}"
@@ -327,7 +364,10 @@ def _finger_xml(name: str, abduction_deg: float, pulp: bool = True, belly_leathe
               <geom type="capsule" fromto="0 0 0 {distal:.4f} 0 0" size="0.005" {bone}/>
               <body pos="{distal:.4f} 0 0">
                 {(_pulp_xml(name, belly_leather) if use_pulp else f'<site name="{name}_pad" pos="0 0 0" size="0.004"/>')}
-                <geom class="pad" name="{name}_pad" size="{PAD_RADIUS_M}"/>
+                <body name="{name}_padroot" pos="0 0 0">
+                  {_pad_shear_xml(name, shear)}
+                  <geom class="pad" name="{name}_pad" size="{PAD_RADIUS_M}"/>
+                </body>
               </body>
             </body>
           </body>
@@ -352,7 +392,8 @@ def build_model(grip: Grip, friction: float | None = None, pulp: bool = True, ba
             f'<geom class="seam" name="seam_{i}" pos="{pos[0]:.5f} {pos[1]:.5f} {pos[2]:.5f}"/>'
         )
     fingers = "\n".join(
-        _finger_xml(name, grip.abduction_deg[name], pulp, belly_leather=grip.id == "four-seam") for name in FINGERS
+        _finger_xml(name, grip.abduction_deg[name], pulp, belly_leather=grip.id == "four-seam",
+                    shear=grip.id == "four-seam") for name in FINGERS
     )
     acts = []
     for name in FINGERS:
@@ -379,7 +420,7 @@ def build_model(grip: Grip, friction: float | None = None, pulp: bool = True, ba
     <geom rgba="0.86 0.55 0.42 1"/>
     <default class="pad">
       <geom type="sphere" friction="{fr}" condim="4" solref="{CONTACT_SOLREF}" solimp="{CONTACT_SOLIMP}"
-            contype="2" conaffinity="1" rgba="0.90 0.48 0.36 1" mass="0.004"/>
+            contype="2" conaffinity="1" rgba="0.90 0.48 0.36 1" mass="0"/>
     </default>
     <default class="seam">
       <geom type="sphere" size="{SEAM_BUMP_RADIUS_M}" friction="{seam_mu:.4f} 0.02 0.001" condim="4"

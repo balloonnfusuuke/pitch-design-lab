@@ -299,20 +299,26 @@ LEG_SERVO_HZ = 12.0
 # the foot, and the force is the GRF. 8 mm is a guess, checked against the
 # measured vertical load. The pivot foot is not pressed this way.
 PLANT_PRESS_M = 0.008
+# Foot–mound contact. The colliding geom is the flat shoe sole, not a sphere
+# around the ankle: a sphere touches the mound at one point under the ankle and
+# rolls, so the foot cannot take a braking shear. 0.03 s (iterations 15-18) is
+# soft enough that the lead foot rebounds off the landing spike and never
+# reloads; a shoe on a packed mound is much stiffer than that.
+FOOT_SOLREF = "0.01 1"
+FOOT_SOLIMP = "0.95 0.99 0.005"
 # "grounded" (iter19, default): trunk, girdle and arm track the published
 # trajectory with computed torque at SERVO_HZ, and the foot–mound contacts are
 # left in the model, so the vertical load the report prints is a real contact
-# force and the feet carry the body. The pelvis and the legs are placed on the
-# reference rather than driven by it. That is a deliberate limit, not a
-# simplification: the published motion pins the pivot ankle at y = 0 for the
-# whole delivery, and at release the trail hip is 1.35 m from that ankle while
-# thigh + shank is 0.908 m. The reference therefore asks the trail leg to be
-# 45 cm longer than it is, and _leg() clips the reach, which puts a 2.8e3 rad/s²
-# spike on the trail knee. Driving the pelvis from the ground reaction makes
-# that spike the input to a floating base, and the run diverges (measured: the
-# pelvis leaves the mound within 40 ms). Until the pivot foot is allowed to
-# leave the ground in literature.py, a dynamic pelvis has no consistent
-# reference to track.
+# force. The pelvis and the legs are placed on the reference rather than driven
+# by it. That is a deliberate limit, not a simplification. literature.py no
+# longer pins the pivot ankle (iter20), so the trail leg is reachable, but the
+# pelvis trajectory itself is not: between foot contact and release the
+# reference lifts the pelvis 0.24 m and decelerates it at 40 m/s², and the lead
+# hip ends 1.16 leg-lengths from the planted ankle. A free pelvis driven by the
+# legs cannot follow that, and the run diverges (measured: pelvis 4.0 m/s at
+# release against the reference's 0.37, lead leg over-extended, foot off the
+# mound for 40 ms). Until the pelvis trajectory is rebuilt to what the legs can
+# deliver, a dynamic pelvis has no consistent reference to track.
 # "braced": after foot contact the pelvis translation is left to foot–mound
 # contact and the legs are torque-capped servos (iterations 15–18).
 # "guided": the same control law as "grounded" with the foot–mound contacts
@@ -542,10 +548,10 @@ def _leg(side: str, hip_x: float, thigh: float, shank: float, body: BodyParams) 
             <joint name="{side}_ankle" type="hinge" axis="1 0 0" damping="0"/>
             <inertial pos="0 {0.35 * foot:.4f} -0.03" mass="{fm:.3f}" diaginertia="{fm * (0.245 * foot) ** 2:.6f} {fm * 0.0012:.6f} {fm * (0.257 * foot) ** 2:.6f}"/>
             <geom name="{side}_shoe" type="box" pos="0 {0.30 * foot:.4f} {-body.ankle_height_m + 0.022:.4f}" size="0.048 {0.52 * foot:.4f} 0.022"
-                  density="0" rgba="0.18 0.17 0.17 1" contype="0" conaffinity="0"/>
+                  density="0" rgba="0.18 0.17 0.17 1" friction="1.1 0.005 0.0001" condim="4"
+                  solref="{FOOT_SOLREF}" solimp="{FOOT_SOLIMP}" contype="4" conaffinity="8" margin="0"/>
             <geom name="{side}_foot" type="sphere" pos="0 0 0" size="{body.ankle_height_m + 0.001:.4f}"
-                  density="0" rgba="0.18 0.17 0.17 0" friction="1.1 0.005 0.0001" condim="4"
-                  solref="0.03 1" solimp="0.90 0.98 0.010" contype="4" conaffinity="8" margin="0"/>
+                  density="0" rgba="0.18 0.17 0.17 0" contype="0" conaffinity="0"/>
             <site name="{side}_ankle" pos="0 0 0" size="0.01"/>
           </body>
         </body>
@@ -574,7 +580,8 @@ def build_model(grip: Grip, body: BodyParams, geom: Geometry, friction: float | 
         pos = point * seam_center
         seams.append(f'<geom class="seam" name="seam_{i}" pos="{pos[0]:.5f} {pos[1]:.5f} {pos[2]:.5f}"/>')
     fingers = "\n".join(
-        _finger_xml(name, grip.abduction_deg[name], pulp, belly_leather=grip.id == "four-seam") for name in FINGERS
+        _finger_xml(name, grip.abduction_deg[name], pulp, belly_leather=grip.id == "four-seam",
+                    shear=grip.id == "four-seam") for name in FINGERS
     )
     acts = []
     for name in FINGERS:
@@ -1516,7 +1523,7 @@ def simulate_delivery(
     leather_gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "leather")
     leather_con = (int(model.geom_contype[leather_gid]), int(model.geom_conaffinity[leather_gid]))
     foot_gids = {
-        side: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{side}_foot") for side in ("lead", "trail")
+        side: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{side}_shoe") for side in ("lead", "trail")
     }
     foot_contact = grounded
     if guided and not foot_contact:
