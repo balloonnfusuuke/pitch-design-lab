@@ -77,3 +77,41 @@ Two consequences.
    velocities, not accelerations. Smoothing the shoulder and trunk curves so
    their accelerations are consistent with the 206 N·m shoulder limit is the
    first step of the rebuild.
+
+## The shoulder acceleration profile, and where it bites
+
+`gh` ball joint angular acceleration and the elbow's static hold, on iter25:
+
+| t (ms) | gh α (°/s²) | elbow hold (N·m) |
+|---|---|---|
+| 0 | 27,786 | −11.1 |
+| 30 | 17,351 | −2.8 |
+| 60 | 25,424 | +59.4 |
+| 90 | 7,184 | +35.2 |
+| 106 | 196,122 | +20.7 |
+| 115 | 320,334 | −82.8 |
+| 126 | 91,537 | −369.0 |
+
+The elbow is holdable inside the 61 N·m flexion limit up to about 60 ms
+(+59.4 N·m there, right at the limit) and not after: −82.8 N·m at 115 ms and
+−369 N·m at 126 ms. The reference holds its elbow at 96° until 106 ms and
+only then extends.
+
+So there is a 46 ms window, 60–106 ms, in which the reference keeps the elbow
+flexed but the physics cannot. That is the gap the free elbow falls into, and
+it is why it opens at 30–60 ms instead of 106 ms. Smoothing the shoulder
+acceleration does not close it: the hold is a velocity term (it scales with
+ω²), and the humerus is already at 2,025 °/s by 60 ms, which is what the
++59.4 N·m comes from. The acceleration only matters for how fast the elbow
+opens once it does open.
+
+Two ways out, both needing a decision:
+
+- Let the reference's elbow start extending at ~60 ms instead of 106 ms. That
+  contradicts Fleisig's 96 ± 10° at 0.62T (86 ms), so it is a research-value
+  conflict, not a tuning choice.
+- Keep the reference and accept that the free elbow opens early, then judge
+  the elbow on the resulting loads rather than on matching the reference
+  curve. That drops "elbow angle at release 14–30°" as a criterion.
+
+Neither is mine to pick.
