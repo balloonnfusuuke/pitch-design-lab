@@ -136,12 +136,10 @@ TRAIL_LIFTOFF_RATE_DEG_S = 800.0
 # too high for the leg.
 TRAIL_SATURATION = 0.995
 # Joints whose published targets are held exactly and joined by minimum jerk.
-# The elbow is here because the weighted fit gave it a 100x weaker jerk penalty
-# than the other joints (jerk_scale 2e7 against 2e5-6e5), which put -101,717
-# deg/s^2 into the reference at 105 ms and demanded -155 N*m of elbow torque
-# that no muscle can supply. Holding the targets exactly and minimizing jerk
-# between them removes that artefact without moving a single published value.
-EXACT_MINIMUM_JERK = frozenset({"elbow"})
+# Empty: iter38 put the elbow here and it made the delivery worse on every
+# stage-1 row (A 2/10, overshoot 14.081 against 4/10 and 3.251 with the
+# weighted fit), so it was reverted in iter42. `fit_exact` stays available.
+EXACT_MINIMUM_JERK = frozenset()
 ASSUMED = "assumed, unpublished"
 F = "Fleisig dissertation Table 2"
 K = "Fleisig et al. 1995 kinetics instants"

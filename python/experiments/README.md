@@ -631,3 +631,98 @@ The best 0..86.2 ms flexor demand found is 78.7 N·m (attempt 4) against the
 the elbow's own flexion acceleration 56–61 N·m through `own`.
 
 Log: iter40：−11.7/+30.9°、127.8 km/h、2,625 rpm、1:32、肩1.18×/肘2.50×、指352/318 N、不合格（取り消し）
+
+## iter41: the B table, and what it says about the baseline
+
+The A table judged ten rows. B needs the model's own measurement of every
+published mean in `literature.py` at the same instant, so the log now carries
+abduction, horizontal adduction, wrist flexion and the two closure angles in
+`literature.py`'s convention, and `experiments/measure.py` prints both tables
+with the SD z-score and the summed A overshoot. `experiments/refcheck.py`
+prints the reference curve against its own targets, and
+`experiments/sweep.py` runs one delivery with module constants overridden.
+
+Two comparisons are made filter-consistent with their source, per the
+priority rule: the shoulder IR moment against Roach 2013 at 25 Hz (not
+Fleisig's 67 N·m at 13.4 Hz, which is a different quantity) and the internal
+rotation rate at 25 Hz, which is how Roach measured it. Unfiltered the model's
+IR peak is 6,645 °/s; at 25 Hz it is 5,396.
+
+Baseline at HEAD (`68fb39a`): A 2/10, overshoot 14.081; B 32/41 inside 1 SD.
+
+### iter23 does not reproduce at HEAD, and why
+
+`9a06c9f` (iter23) reproduces exactly: −3.0/+7.7°, 85.6 mph, 2,286 rpm, 2:36,
+varus 114 N·m, elbow 39.8°, fingers 176/142 N. HEAD does not: +5.7/+6.9°,
+87.1 mph, 1,718 rpm, 1:54, varus 131 N·m, elbow 47.0°, fingers 477/415 N.
+
+Two model changes sit between them: the elbow's anatomical range (iter25) and
+`EXACT_MINIMUM_JERK = {"elbow"}` (iter38). Measured separately, the range is
+inert (the elbow never reaches it) and the exact minimum-jerk elbow is the
+whole regression.
+
+## iter42: revert the exact minimum-jerk elbow
+
+`EXACT_MINIMUM_JERK` is empty again. Measured on the same code:
+
+| | A pass | A overshoot | B inside | launch v/h | speed | rpm | axis | varus | elbow | fingers |
+|---|---|---|---|---|---|---|---|---|---|---|
+| HEAD | 2/10 | 14.081 | 32/41 | +5.7/+6.9 | 38.9 | 1,718 | 1:54 | 131 | 47.0 | 477/415 |
+| iter42 | 4/10 | 3.251 | 31/41 | −3.0/+7.7 | 38.3 | 2,286 | 2:36 | 114 | 39.8 | 176/142 |
+
+Four rows pass again and the overshoot falls by a factor of 4.3, so this is an
+improvement by the agreed rule and it stays. B loses one row (ER at release
+91.8 against 105 ± 5) and gains none, which is the price of the elbow sitting
+where the published curve puts it.
+
+`fit_exact` stays in `curvefit.py`; it is not used.
+
+### The elbow is the root of most of B
+
+The model tracks the reference to 0.03–0.05° on the lumbar and thoracic ball
+joints, so a B row that is out is either a reference that misses its own
+target (none: `refcheck.py` puts every published target within 0.12 SD) or a
+joint that cannot follow. The elbow is the second case: it is 17° more flexed
+than the reference at release, and because `fleisig_er_deg` reads the external
+rotation off the shoulder–elbow–wrist geometry, that one lag also puts ER at
+release and ER at 1.08T out.
+
+The elbow's applied torque, measured every 5 ms:
+
+| t (ms) | 60 | 70 | 80 | 90 | 95 | 100 | 105 | 110 | 115 | 120 | 130 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| elbow ° | 95.8 | 98.4 | 96.8 | 92.6 | 89.7 | 85.4 | 79.1 | 70.4 | 60.1 | 49.5 | 39.5 |
+| τ N·m | +56.5 | +30.5 | +37.3 | +20.5 | −22.9 | −69.1 | −95.6 | −97.1 | −52.0 | −52.0 | −52.0 |
+
+Two things are wrong here, and they are separate.
+
+1. **Before the roll window the elbow is not clipped at all.** `yield_now`
+   only starts at `carry_until` (111 ms), so 0–111 ms the elbow gets the raw
+   inverse-dynamics torque: −97.1 N·m at 110 ms against the 52 N·m extensor
+   limit. The muscle box is not being applied for most of the cycle.
+2. **From 111 ms it is clipped, and that is where the lag appears.** The elbow
+   holds 70.4° at 110 ms and only reaches 39.5° at 130 ms, while the reference
+   is at 24°.
+
+### Two attempts at the elbow, both worse
+
+| attempt | A pass | overshoot | elbow at release | varus | fingers |
+|---|---|---|---|---|---|
+| iter42 baseline | 4/10 | 3.251 | 39.8 | 114 | 176/142 |
+| free after peak flexion, flexor brake only | 3/10 | 6.215 | 44.1 | 134 | 255/— |
+| muscle box for the whole cycle | 2/10 | 14.896 | 46.1 | 141 | 139/160 |
+| both | 2/10 | 14.896 | 49.5 | 150 | 399/223 |
+
+Both were reverted. The first is the user's rule 3 taken literally and it
+makes the elbow *more* flexed at release, not less: the PD is what drives the
+elbow into extension, and removing it removes the only extension torque the
+elbow has. The second shows the same thing from the other side — clipping the
+elbow to its muscle box for the whole cycle destabilises the arm (shoulder
+compression 2,923 N, elbow 83° at 1.03T), because the unclipped torque was
+what held the arm on the reference.
+
+So the elbow's extension in this model is not coming from the proximal drive.
+That is the thing to measure next, and it is the same conclusion iter38
+reached from the other direction.
+
+Log: iter42：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（A 4/10、B 31/41）
