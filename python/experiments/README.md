@@ -1058,3 +1058,106 @@ tighter box is never reached. A 6/10, overshoot 3.352, B 32/41, unchanged.
 31 tests pass.
 
 Log: iter45：−3.8/+3.8°、136.5 km/h、2,408 rpm、2:52、肩1.04×/肘1.81×、指189/125 N、不合格（A 6/10、B 32/41）
+
+## iter46: where the elbow's extension goes, measured by joint group
+
+The elbow lands at 40.8° against 22 ± 4. The model tracks the reference
+exactly to 118 ms — 70.5° at 110 ms against the reference's 70.6°, 60.3 against
+59.5 at 115 ms — and then falls behind: 49.9 against 46.9 at 120 ms, 42.2
+against 34.5 at 125 ms. The divergence starts where the elbow's hold torque
+crosses the 52 N·m extensor.
+
+`hold` is C + G with every acceleration zero: the torque the elbow actuator
+must supply to hold its angle. Positive is flexion.
+
+| t (ms) | hold | elbow |
+|---|---|---|
+| 100 | +34.1 | 85.5 |
+| 105 | +37.0 | 78.0 |
+| 110 | +26.7 | 70.5 |
+| 115 | −37.9 | 60.3 |
+| 120 | −168.3 | 49.9 |
+| 125 | −333.9 | 42.2 |
+| 130 | −322.5 | 40.8 |
+
+Up to 110 ms the proximal drive extends the elbow (positive hold). From 115 ms
+it flexes it, and the 52 N·m extensor cannot hold.
+
+### Which term
+
+Zeroing one joint group's velocity at a time, at 120 ms:
+
+| group zeroed | hold |
+|---|---|
+| none | −168.3 |
+| shoulder (gh) | +22.3 |
+| pelvis | −142.5 |
+| trunk | −199.3 |
+| girdle | −164.7 |
+| wrist | −154.7 |
+| legs | −168.3 |
+
+The shoulder's internal rotation is the largest single term (−190 N·m), but
+zeroing it leaves +22 only because the other groups' cross terms fill back in.
+The mechanism is the centrifugal flexion torque mω²L²/8 · sin 2θ: it peaks at
+45° of elbow flexion and grows with the square of every proximal rate.
+
+### The elbow cannot be held at 22°
+
+At 125 ms, with the elbow forced to 22° and everything else at the model's
+state, the hold torque is −258.9 N·m. Scaling every joint velocity by k:
+
+| k | hold |
+|---|---|
+| 1.0 | −258.9 |
+| 0.8 | −164.9 |
+| 0.6 | −91.7 |
+| 0.5 | −63.0 |
+| 0.4 | −39.5 |
+| 0.0 | +2.3 |
+
+The 52 N·m extensor is crossed at k ≈ 0.44. At that scale the published values
+would have to sit at:
+
+| value | now | at k = 0.44 | z |
+|---|---|---|---|
+| pelvis rotation rate | 640 °/s | 282 | −3.66 |
+| trunk rotation rate | 1,233 °/s | 543 | −8.03 |
+| shoulder IR rate | 5,390 °/s | 2,372 | −4.64 |
+| wrist flexion rate | 1,783 °/s | 785 | −1.27 |
+
+Three of the four would have to be 3.7–8.0 SD below their published means. No
+SD move of any research value reaches that, and 125 ms is generous: the target
+is at 1.00T = 130.8 ms, where every rate is higher.
+
+### The reference cannot be moved far enough either
+
+The elbow's own targets at their most aggressive SD values (86° at 0.62T, rate
+−2,708 °/s at 0.91T, 18° at 1.00T, 15° at 1.03T):
+
+| case | elbow at release | speed | spin |
+|---|---|---|---|
+| baseline | 40.80° | 84.8 mph | 2,408 rpm |
+| z[17], z[18] at −1 | 35.00° | 81.9 mph | 1,473 rpm |
+| z[16..18] at −1 | 36.01° | 82.4 mph | 2,106 rpm |
+| z[13..18] at −1 | 38.67° | 78.9 mph | 2,390 rpm |
+
+The best is 35.0°, still 13° short of 22 ± 4, and it costs the spin rate.
+
+### Decision
+
+The elbow angle is not reachable by moving any rate inside its SD, and not by
+moving the elbow's own targets inside theirs. One lever is still untried and
+is not a research value: the shape of the ER curve between 0.81T and 1.03T
+(rule 1). The shoulder's angular *acceleration* is what extends the elbow
+tangentially, and the current curve puts the IR peak at release, where the
+acceleration is zero. Re-shaping so the IR peak lands earlier would leave the
+shoulder decelerating at release, which extends the elbow. That is iter47. If
+it fails, the elbow angle is deferred under rule 6 with the tables above.
+
+Instrumentation only: `PITCHLAB_HOLD_SPLIT`, `PITCHLAB_HOLD_ANGLE`,
+`PITCHLAB_HOLD_GROUP_ANGLE`, `PITCHLAB_HOLD_SCALE` in `fullbody.py`, all
+env-gated and off by default. A 6/10, overshoot 3.352, B 32/41, unchanged.
+31 tests pass.
+
+Log: iter46：計測のみ、A 6/10・B 32/41不変、脂の伸展は回転の遠心モーメントで押される（k=0.44でも要因子は3.7–8.0 SD外）

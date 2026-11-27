@@ -1648,6 +1648,8 @@ def simulate_delivery(
     plant_prev: dict[str, float] = {}
     plant_quat_prev: dict[str, np.ndarray] = {}
 
+    _hold_split: list[dict] = []
+    _hold_angle: list[dict] = []
     t_start = float(os.environ.get("PITCHLAB_T_START", "-1e9"))
     for i in range(steps):
         t = float(ref.t[i])
@@ -1836,6 +1838,14 @@ def simulate_delivery(
         else:
             np.clip(scratch.qacc, -1500.0, 1500.0, out=scratch.qacc)
         mujoco.mj_inverse(inverse_model, scratch)
+        if os.environ.get("PITCHLAB_HOLD_SPLIT") and abs(t * 1000.0 - round(t * 1000.0 / 5.0) * 5.0) < 1e-6                 and 100.0 <= t * 1000.0 <= 135.0:
+            _hold_split.append(_hold_by_group(inverse_model, data, J, t))
+        if os.environ.get("PITCHLAB_HOLD_ANGLE") and abs(t * 1000.0 - round(t * 1000.0 / 5.0) * 5.0) < 1e-6                 and 110.0 <= t * 1000.0 <= 130.0:
+            _hold_angle.append(_hold_vs_angle(inverse_model, data, J, t))
+        if os.environ.get("PITCHLAB_HOLD_GROUP_ANGLE") and abs(t * 1000.0 - 125.0) < 1e-6:
+            _hold_angle.append(_hold_group_at_angle(inverse_model, data, J, t))
+        if os.environ.get("PITCHLAB_HOLD_SCALE") and abs(t * 1000.0 - 125.0) < 1e-6:
+            _hold_angle.append(_hold_vs_scale(inverse_model, data, J, t))
         data.qfrc_applied[:] = 0.0
         data.qfrc_applied[J.skeleton] = scratch.qfrc_inverse[J.skeleton]
         # Passive restraint at the end of external rotation, about the humeral
@@ -2107,11 +2117,17 @@ def simulate_delivery(
             hand_speed = float(np.linalg.norm(_site_velocity(model, data, sid["wrist"])[1]))
             jac = np.zeros((3, model.nv))
             mujoco.mj_jac(model, data, jac, None, data.qpos[bq : bq + 3].copy(), bids["hand"])
+            # The same split for the hand's angular velocity, which is what the
+            # ball carries until the roll. `w:` keys are rad/s.
+            jacr = np.zeros((3, model.nv))
+            mujoco.mj_jac(model, data, None, jacr, data.qpos[bq : bq + 3].copy(), bids["hand"])
             for name in (*BALLS, *HINGES):
                 width = 3 if name in BALLS else 1
                 cols = slice(J.v[name], J.v[name] + width)
                 contributions[name] = jac[:, cols] @ data.qvel[cols]
+                contributions[f"w:{name}"] = jacr[:, cols] @ data.qvel[cols]
             contributions["pelvis"] = jac[:, pv : pv + 6] @ data.qvel[pv : pv + 6]
+            contributions["w:pelvis"] = jacr[:, pv : pv + 6] @ data.qvel[pv : pv + 6]
             sampled = True
         if probe is not None and t <= release + 0.012 and i % 20 == 0:
             probe.append(_contact_probe(model, data, t, bq, bv, ball_bid))
@@ -2260,9 +2276,127 @@ def simulate_delivery(
         "trail_fy_push_bw": _median_bw("grf_trail_y", (times >= -0.20) & (times < -0.01)),
         "wrist_emg_peak": dict(WRIST_EMG_PEAK),
     }
+    result.hold_split = _hold_split
+    result.hold_angle = _hold_angle
     if store_frames:
         return result, model, frames, ref
     return result
+
+
+
+_HOLD_GROUPS = {
+    "pelvis": ("pelvis_free",),
+    "trunk": ("lumbar", "thoracic"),
+    "girdle": ("sc_prot", "sc_elev"),
+    "gh": ("gh",),
+    "elbow": ("elbow",),
+    "wrist": ("pronation", "wrist_flex", "wrist_dev"),
+    "legs": ("lead_hip", "trail_hip", "lead_knee", "lead_ankle", "trail_knee", "trail_ankle"),
+}
+
+
+def _hold_by_group(model: mujoco.MjModel, data: mujoco.MjData, J: "_Joints", t: float) -> dict:
+    """Elbow hold torque with each joint group's velocity zeroed in turn.
+
+    `hold` is C+G at the current state with every acceleration zero: the torque
+    the elbow actuator must supply to hold the angle. Zeroing one group's
+    velocity and recomputing says how much of it that group is responsible for.
+    """
+    scratch = mujoco.MjData(model)
+    out = {"t": t}
+    for name, joints in _HOLD_GROUPS.items():
+        scratch.qpos[:] = data.qpos
+        scratch.qvel[:] = data.qvel
+        scratch.qacc[:] = 0.0
+        for joint in joints:
+            v0 = int(J.v[joint])
+            width = 6 if joint == "pelvis_free" else (3 if joint in ("lumbar", "thoracic", "gh", "lead_hip", "trail_hip") else 1)
+            scratch.qvel[v0 : v0 + width] = 0.0
+        mujoco.mj_inverse(model, scratch)
+        out[name] = float(scratch.qfrc_inverse[int(J.v["elbow"])])
+    scratch.qpos[:] = data.qpos
+    scratch.qvel[:] = data.qvel
+    scratch.qacc[:] = 0.0
+    mujoco.mj_inverse(model, scratch)
+    out["full"] = float(scratch.qfrc_inverse[int(J.v["elbow"])])
+    return out
+
+
+
+def _hold_vs_angle(model: mujoco.MjModel, data: mujoco.MjData, J: "_Joints", t: float) -> dict:
+    """Elbow hold torque as the elbow angle is swept, everything else frozen."""
+    scratch = mujoco.MjData(model)
+    e0 = int(J.q["elbow"])
+    out = {"t": t, "actual": float(data.qpos[e0]), "curve": []}
+    g0 = int(J.v["gh"])
+    for scale in (1.0, 0.85, 0.70, 0.55):
+        row = []
+        for deg in range(10, 81, 5):
+            scratch.qpos[:] = data.qpos
+            scratch.qvel[:] = data.qvel
+            scratch.qacc[:] = 0.0
+            scratch.qvel[g0 : g0 + 3] *= scale
+            scratch.qpos[e0] = math.radians(deg)
+            mujoco.mj_forward(model, scratch)
+            scratch.qacc[:] = 0.0
+            mujoco.mj_inverse(model, scratch)
+            row.append((deg, float(scratch.qfrc_inverse[int(J.v["elbow"])])))
+        out["curve"].append((scale, row))
+    return out
+
+
+
+def _hold_group_at_angle(model: mujoco.MjModel, data: mujoco.MjData, J: "_Joints", t: float) -> dict:
+    """Hold torque at a fixed 22 deg elbow, each group's velocity zeroed in turn."""
+    scratch = mujoco.MjData(model)
+    e0, ev = int(J.q["elbow"]), int(J.v["elbow"])
+    g0 = int(J.v["gh"])
+    out = {"t": t, "actual": float(data.qpos[e0]), "curve": []}
+    for label, zero, gh_scale in (
+        ("all", (), 1.0),
+        ("gh x0.55", (), 0.55),
+        ("gh x0.55 -pelvis", ("pelvis_free",), 0.55),
+        ("gh x0.55 -trunk", ("lumbar", "thoracic"), 0.55),
+        ("gh x0.55 -girdle", ("sc_prot", "sc_elev"), 0.55),
+        ("gh x0.55 -wrist", ("pronation", "wrist_flex", "wrist_dev"), 0.55),
+        ("gh x0.55 -legs", ("lead_hip", "trail_hip", "lead_knee", "lead_ankle", "trail_knee", "trail_ankle"), 0.55),
+        ("gh x0.55 -elbow", ("elbow",), 0.55),
+        ("nothing moves", ("pelvis_free", "lumbar", "thoracic", "sc_prot", "sc_elev", "gh", "elbow",
+                           "pronation", "wrist_flex", "wrist_dev", "lead_hip", "trail_hip",
+                           "lead_knee", "lead_ankle", "trail_knee", "trail_ankle"), 0.0),
+    ):
+        scratch.qpos[:] = data.qpos
+        scratch.qvel[:] = data.qvel
+        scratch.qacc[:] = 0.0
+        scratch.qvel[g0 : g0 + 3] *= gh_scale
+        for joint in zero:
+            v0 = int(J.v[joint])
+            width = 6 if joint == "pelvis_free" else (3 if joint in ("lumbar", "thoracic", "gh", "lead_hip", "trail_hip") else 1)
+            scratch.qvel[v0 : v0 + width] = 0.0
+        scratch.qpos[e0] = math.radians(22.0)
+        mujoco.mj_forward(model, scratch)
+        scratch.qacc[:] = 0.0
+        mujoco.mj_inverse(model, scratch)
+        out["curve"].append((label, [(22, float(scratch.qfrc_inverse[ev]))]))
+    return out
+
+
+
+def _hold_vs_scale(model: mujoco.MjModel, data: mujoco.MjData, J: "_Joints", t: float) -> dict:
+    """Hold torque at a 22 deg elbow as every joint velocity is scaled by k."""
+    scratch = mujoco.MjData(model)
+    e0, ev = int(J.q["elbow"]), int(J.v["elbow"])
+    out = {"t": t, "actual": float(data.qpos[e0]), "curve": []}
+    for k in (1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.0):
+        scratch.qpos[:] = data.qpos
+        scratch.qvel[:] = data.qvel * k
+        scratch.qacc[:] = 0.0
+        scratch.qpos[e0] = math.radians(22.0)
+        mujoco.mj_forward(model, scratch)
+        scratch.qacc[:] = 0.0
+        mujoco.mj_inverse(model, scratch)
+        out["curve"].append((f"k={k:.1f}", [(22, float(scratch.qfrc_inverse[ev]))]))
+    return out
 
 
 def _reference_kinematics(ref: Reference) -> dict[str, np.ndarray]:
