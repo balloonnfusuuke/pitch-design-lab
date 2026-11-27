@@ -29,7 +29,7 @@ def apply(spec: str) -> dict:
     for item in spec.split():
         name, _, value = item.partition("=")
         target = fb if hasattr(fb, name) else lit
-        setattr(target, name, ast.literal_eval(value))
+        setattr(target, name, eval(value, {"frozenset": frozenset, "set": set, "tuple": tuple}))
         out[name] = getattr(target, name)
     return out
 

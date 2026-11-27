@@ -756,3 +756,293 @@ Remaining A failures: spin axis 112 min, elbow varus 1.81×, elbow at release
 40.8°, index force 189 N.
 
 Log: iter43：−3.8/+3.8°、136.4 km/h、2,408 rpm、2:52、肩1.02×/肘1.81×、指189/— N、不合格（A 6/10、B 32/41）
+
+## iter44: the swing plane and the elbow, swept inside the SD, and what is left
+
+Nothing was kept from this iteration. It is the measurement that says which of
+the four remaining A rows can be moved by the SD and which cannot.
+
+### The best run, in full
+
+`iter43` state, `experiments/measure.py`:
+
+| A row | value | band | verdict |
+|---|---|---|---|
+| launch vertical | −3.79° | −5..0 | PASS |
+| launch lateral | +3.85° | ±5 | PASS |
+| ball speed | 37.93 m/s (136.5 km/h) | 37.5..41.7 | PASS |
+| spin rate | 2,408 rpm | 2,100..2,500 | PASS |
+| spin axis | 112 min (2:52) | ±30 | FAIL, 1.367× |
+| shoulder IR / Roach | 1.04× | ≤1.5 | PASS |
+| elbow varus / Fleisig | 1.81× (116 N·m) | ≤1.5 | FAIL, 0.209× |
+| elbow at release | 40.80° | 14..30 | FAIL, 0.675× |
+| index force | 188.9 N | 67..125 | FAIL, 1.101× |
+| middle force | 125.2 N | 53..127 | PASS |
+
+B: 32 of 41 judged rows inside 1 SD. The nine out:
+
+| B row | model | published | z |
+|---|---|---|---|
+| elbow at release | 42.16 | 22 ± 4 | +5.04 |
+| elbow at 1.03T | 39.37 | 19 ± 4 | +5.09 |
+| elbow at 1.08T | 42.53 | 25 ± 10 | +1.75 |
+| ER at release | 95.73 | 105 ± 5 | −1.85 |
+| IR peak, 25 Hz | 5,390 | 4,290 ± 651 | +1.69 |
+| ER at 1.08T | 10.13 | 64 ± 35 | −1.54 |
+| wrist flexion peak | 1,783 | 2,954 ± 789 | −1.48 |
+| elbow varus moment, 13.4 Hz | 116.0 | 64 ± 12 | +4.34 |
+| shoulder compression | 906 | 1,090 ± 110 | −1.67 |
+
+Five more rows are peak *times* (pelvis 32.2 against 40.3 ms, trunk 58.8
+against 69.5, trunk forward rate 121.5 against 129.3, elbow extension 116.4
+against 126.5, IR 134.1 against 143.2). No study in `literature.py` publishes
+an SD for a peak time — the fit carries them as zero-acceleration markers with
+a fitted tolerance, which is not a research value. They are printed and not
+judged, and no value was invented to judge them with. They are all early by
+6–10 ms, which is the same lag the elbow shows.
+
+### The elbow cannot be moved by the SD
+
+The elbow's hold torque (all accelerations zero, at the model's own state) is
+what the proximal drive is doing to it:
+
+| t (ms) | 90 | 100 | 110 | 115 | 120 | 125 | 130 |
+|---|---|---|---|---|---|---|---|
+| elbow ° | 92.7 | 85.4 | 70.5 | 60.3 | 49.9 | 42.2 | 40.5 |
+| hold N·m | +38.3 | +34.1 | +26.7 | −37.9 | −168.3 | −333.9 | −322.5 |
+
+Positive is flexion. Up to 110 ms the proximal drive is *extending* the elbow
+and the flexor brakes it; from 115 ms it reverses and *flexes* the elbow by
+168–334 N·m, which the 52 N·m extensor cannot overcome. That reversal is why
+the elbow stalls at 40°.
+
+Every SD move that could change it was measured:
+
+| move | A pass | overshoot | elbow at release | launch v/h | speed |
+|---|---|---|---|---|---|
+| baseline | 6/10 | 3.352 | 40.8 | −3.8/+3.8 | 137 km/h |
+| pelvis rate +1 SD | 6/10 | 3.420 | 40.9 | −4.0/+3.7 | 136 |
+| trunk rate +1 SD | 5/10 | 4.205 | 41.1 | −3.6/+4.0 | 135 |
+| both +1 SD | 4/10 | 4.181 | 41.1 | −4.5/+4.4 | 132 |
+| both −1 SD | 5/10 | 2.388 | 40.4 | −3.8/+5.3 | 141 |
+| shoulder IR rate −1 SD | 6/10 | 2.811 | 40.6 | −3.8/+3.7 | 136 |
+| abduction at 0.9T −1 SD | 6/10 | 3.675 | 41.1 | −3.2/+3.7 | 136 |
+| abduction at 0.9T +1 SD | 4/10 | 2.840 | 40.3 | −5.3/+4.8 | 135 |
+| abduction at 0.62T −1 SD | 6/10 | 2.750 | 40.7 | −3.0/+4.0 | 137 |
+| abduction at 0.62T +1 SD | 4/10 | 3.622 | 41.0 | −6.5/+2.9 | 134 |
+| horizontal adduction at 0.8T −1 SD | 6/10 | 2.592 | 40.9 | −3.2/+3.3 | 137 |
+| horizontal adduction at 0.8T +1 SD | 2/10 | 6.184 | 39.5 | −9.4/+15.6 | 123 |
+| ER at MER −1 SD | 4/10 | 7.040 | **34.1** | −21.7/+2.1 | 125 |
+| ER at MER +1 SD | 6/10 | 2.976 | 41.6 | −1.6/+4.1 | 137 |
+
+The elbow moves between 39.5° and 41.6° across every move that keeps the
+launch inside its band. The one move that does reach 34.1° (ER at MER at −1
+SD, 171° instead of 185°) takes the launch to −21.7° and the speed to 125
+km/h, so it is not a delivery.
+
+That is the evidence for the elbow, and it is not yet a proof: the moves were
+one at a time, and a combination was not searched. It is recorded as the
+strongest candidate for a rule-6 contradiction, not as one.
+
+### The finger force is chaotic, so the overshoot sum cannot be optimised on it
+
+The index force moves 140 → 189 → 154 N for z[28] = −1.00, −0.943, +1.00, and
+153 → 183 N for z[31] = −1, +1. A 0.4° change in one target moves it 26%.
+`fullbody` already records that the release is sensitive at the 1 ms level
+(Hore 1995), and this is the same thing. Three of the sweeps above have a
+lower overshoot sum than the baseline (2.592, 2.750, 2.976 against 3.352) and
+every one of them gets it from the index force while the elbow, the varus and
+the spin axis are unchanged or worse. None was kept: the sum is not measuring
+the delivery there, it is measuring which side of a bifurcation the roll
+landed on. The finger force is also the item the user deferred.
+
+### The spin axis is the swing plane, and it is not the horizontal adduction
+
+The ball leaves with ω = (24, 196, 157) rad/s against v = (2.5, 37.8, −2.5)
+m/s: 186 of 252 rad/s is parallel to the velocity, i.e. gyro spin. That is why
+the efficiency is 0.67 and the axis 2:52. The horizontal adduction is already
+inside its SD at every published instant (z −0.83 at 0.80T is the worst), so
+rule 5's "adjust the horizontal adduction inside the SD" has nothing left to
+give: moving it to +1 SD takes the axis to 1:50 but the launch to −9.4/+15.6
+and the speed to 123 km/h.
+
+The gyro component is the arm's rotation about its own long axis at release,
+which is the internal rotation (4,636 °/s at release) plus the pronation. It
+is not the swing plane. That is the next thing to measure.
+
+### Attempts so far
+
+| # | attempt | result |
+|---|---|---|
+| 1 | minimum-jerk elbow reference (iter38) | reverted in iter42: A 2/10 against 4/10 |
+| 2 | move the 96.0° target within its SD (z −0.3/−0.6/−1.0) | worse: 108.9 / 146.6 / 206.4 N·m |
+| 3 | move the 96.0° target up within its SD (z +0.3/+0.6/+1.0) | worse: 83.3 / 187.2 / 329.8 N·m |
+| 4 | raise the 99.0° peak too | 133.0 / 78.7 N·m, still over 61 |
+| 5 | free elbow, flexor brake only (iter40) | worse on every row, reverted |
+| 6 | free elbow after peak flexion, flexor brake only | A 3/10, elbow 44.1°, reverted |
+| 7 | muscle box on the elbow for the whole cycle | A 2/10, arm destabilised, reverted |
+| 8 | clip the single pitcher to 1 SD (iter43) | **kept**: A 4/10 → 6/10, B 31 → 32 |
+| 9 | minimum-jerk shape on the shoulder joints | A 5/10, IR peak 6,078, reverted |
+| 10 | pelvis and trunk rates ±1 SD | elbow 40.4–41.1°, no gain |
+| 11 | abduction and horizontal adduction ±1 SD | elbow 39.5–41.1°, no gain |
+| 12 | ER at MER ±1 SD | −1 SD reaches elbow 34.1° but launch −21.7°, speed 125 km/h |
+| 13 | carry_spin "zero" (Yamaguchi 2025) | A 5/10, axis 2:11 but spin 1,989 rpm, not kept |
+
+### Next
+
+1. The gyro spin. 186 of 252 rad/s is about the velocity axis. Measure the
+   pronation rate at release and the hand's angular velocity split by joint;
+   the pronation is the only hinge whose axis is close to the velocity.
+2. The elbow's hold-torque reversal at 115 ms. It is the shoulder's
+   acceleration, and rule 1 allows re-shaping the curve between targets. The
+   minimum-jerk re-fit was tried on the whole ER curve and made the IR peak
+   worse; the next attempt should hold the ER *rate* targets and re-shape only
+   between 0.81T and 1.03T.
+3. The wrist flexion peak (1,783 against 2,954 ± 789). It is at z −1.00 in the
+   single pitcher and the model still lands 1.48 SD low, so the model is
+   losing 400 °/s somewhere between the reference and the hand.
+
+## iter44: the swing plane and the elbow, swept inside the SD, and what is left
+
+Nothing was kept from this iteration. It is the measurement that says which of
+the four remaining A rows can be moved by the SD and which cannot.
+
+### The best run, in full
+
+`iter43` state, `experiments/measure.py`:
+
+| A row | value | band | verdict |
+|---|---|---|---|
+| launch vertical | −3.79° | −5..0 | PASS |
+| launch lateral | +3.85° | ±5 | PASS |
+| ball speed | 37.93 m/s (136.5 km/h) | 37.5..41.7 | PASS |
+| spin rate | 2,408 rpm | 2,100..2,500 | PASS |
+| spin axis | 112 min (2:52) | ±30 | FAIL, 1.367× |
+| shoulder IR / Roach | 1.04× | ≤1.5 | PASS |
+| elbow varus / Fleisig | 1.81× (116 N·m) | ≤1.5 | FAIL, 0.209× |
+| elbow at release | 40.80° | 14..30 | FAIL, 0.675× |
+| index force | 188.9 N | 67..125 | FAIL, 1.101× |
+| middle force | 125.2 N | 53..127 | PASS |
+
+B: 32 of 41 judged rows inside 1 SD. The nine out:
+
+| B row | model | published | z |
+|---|---|---|---|
+| elbow at release | 42.16 | 22 ± 4 | +5.04 |
+| elbow at 1.03T | 39.37 | 19 ± 4 | +5.09 |
+| elbow at 1.08T | 42.53 | 25 ± 10 | +1.75 |
+| ER at release | 95.73 | 105 ± 5 | −1.85 |
+| IR peak, 25 Hz | 5,390 | 4,290 ± 651 | +1.69 |
+| ER at 1.08T | 10.13 | 64 ± 35 | −1.54 |
+| wrist flexion peak | 1,783 | 2,954 ± 789 | −1.48 |
+| elbow varus moment, 13.4 Hz | 116.0 | 64 ± 12 | +4.34 |
+| shoulder compression | 906 | 1,090 ± 110 | −1.67 |
+
+Five more rows are peak *times* (pelvis 32.2 against 40.3 ms, trunk 58.8
+against 69.5, trunk forward rate 121.5 against 129.3, elbow extension 116.4
+against 126.5, IR 134.1 against 143.2). No study in `literature.py` publishes
+an SD for a peak time — the fit carries them as zero-acceleration markers with
+a fitted tolerance, which is not a research value. They are printed and not
+judged, and no value was invented to judge them with. They are all early by
+6–10 ms, which is the same lag the elbow shows.
+
+### The elbow cannot be moved by the SD
+
+The elbow's hold torque (all accelerations zero, at the model's own state) is
+what the proximal drive is doing to it:
+
+| t (ms) | 90 | 100 | 110 | 115 | 120 | 125 | 130 |
+|---|---|---|---|---|---|---|---|
+| elbow ° | 92.7 | 85.4 | 70.5 | 60.3 | 49.9 | 42.2 | 40.5 |
+| hold N·m | +38.3 | +34.1 | +26.7 | −37.9 | −168.3 | −333.9 | −322.5 |
+
+Positive is flexion. Up to 110 ms the proximal drive is *extending* the elbow
+and the flexor brakes it; from 115 ms it reverses and *flexes* the elbow by
+168–334 N·m, which the 52 N·m extensor cannot overcome. That reversal is why
+the elbow stalls at 40°.
+
+Every SD move that could change it was measured:
+
+| move | A pass | overshoot | elbow at release | launch v/h | speed |
+|---|---|---|---|---|---|
+| baseline | 6/10 | 3.352 | 40.8 | −3.8/+3.8 | 137 km/h |
+| pelvis rate +1 SD | 6/10 | 3.420 | 40.9 | −4.0/+3.7 | 136 |
+| trunk rate +1 SD | 5/10 | 4.205 | 41.1 | −3.6/+4.0 | 135 |
+| both +1 SD | 4/10 | 4.181 | 41.1 | −4.5/+4.4 | 132 |
+| both −1 SD | 5/10 | 2.388 | 40.4 | −3.8/+5.3 | 141 |
+| shoulder IR rate −1 SD | 6/10 | 2.811 | 40.6 | −3.8/+3.7 | 136 |
+| abduction at 0.9T −1 SD | 6/10 | 3.675 | 41.1 | −3.2/+3.7 | 136 |
+| abduction at 0.9T +1 SD | 4/10 | 2.840 | 40.3 | −5.3/+4.8 | 135 |
+| abduction at 0.62T −1 SD | 6/10 | 2.750 | 40.7 | −3.0/+4.0 | 137 |
+| abduction at 0.62T +1 SD | 4/10 | 3.622 | 41.0 | −6.5/+2.9 | 134 |
+| horizontal adduction at 0.8T −1 SD | 6/10 | 2.592 | 40.9 | −3.2/+3.3 | 137 |
+| horizontal adduction at 0.8T +1 SD | 2/10 | 6.184 | 39.5 | −9.4/+15.6 | 123 |
+| ER at MER −1 SD | 4/10 | 7.040 | **34.1** | −21.7/+2.1 | 125 |
+| ER at MER +1 SD | 6/10 | 2.976 | 41.6 | −1.6/+4.1 | 137 |
+
+The elbow moves between 39.5° and 41.6° across every move that keeps the
+launch inside its band. The one move that does reach 34.1° (ER at MER at −1
+SD, 171° instead of 185°) takes the launch to −21.7° and the speed to 125
+km/h, so it is not a delivery.
+
+That is the evidence for the elbow, and it is not yet a proof: the moves were
+one at a time, and a combination was not searched. It is recorded as the
+strongest candidate for a rule-6 contradiction, not as one.
+
+### The finger force is chaotic, so the overshoot sum cannot be optimised on it
+
+The index force moves 140 → 189 → 154 N for z[28] = −1.00, −0.943, +1.00, and
+153 → 183 N for z[31] = −1, +1. A 0.4° change in one target moves it 26%.
+`fullbody` already records that the release is sensitive at the 1 ms level
+(Hore 1995), and this is the same thing. Three of the sweeps above have a
+lower overshoot sum than the baseline (2.592, 2.750, 2.976 against 3.352) and
+every one of them gets it from the index force while the elbow, the varus and
+the spin axis are unchanged or worse. None was kept: the sum is not measuring
+the delivery there, it is measuring which side of a bifurcation the roll
+landed on. The finger force is also the item the user deferred.
+
+### The spin axis is not the swing plane
+
+The ball leaves with ω = (24, 196, 157) rad/s against v = (2.5, 37.8, −2.5)
+m/s: 186 of 252 rad/s is parallel to the velocity, i.e. gyro spin. That is why
+the efficiency is 0.67 and the axis 2:52. The horizontal adduction is already
+inside its SD at every published instant (z −0.83 at 0.80T is the worst), so
+rule 5's "adjust the horizontal adduction inside the SD" has nothing left to
+give: moving it to +1 SD takes the axis to 1:50 but the launch to −9.4/+15.6
+and the speed to 123 km/h.
+
+The gyro component is the arm's rotation about its own long axis at release,
+which is the internal rotation (4,636 °/s at release) plus the pronation. It
+is not the swing plane. That is the next thing to measure.
+
+### Attempts so far
+
+| # | attempt | result |
+|---|---|---|
+| 1 | minimum-jerk elbow reference (iter38) | reverted in iter42: A 2/10 against 4/10 |
+| 2 | move the 96.0° target within its SD (z −0.3/−0.6/−1.0) | worse: 108.9 / 146.6 / 206.4 N·m |
+| 3 | move the 96.0° target up within its SD (z +0.3/+0.6/+1.0) | worse: 83.3 / 187.2 / 329.8 N·m |
+| 4 | raise the 99.0° peak too | 133.0 / 78.7 N·m, still over 61 |
+| 5 | free elbow, flexor brake only (iter40) | worse on every row, reverted |
+| 6 | free elbow after peak flexion, flexor brake only | A 3/10, elbow 44.1°, reverted |
+| 7 | muscle box on the elbow for the whole cycle | A 2/10, arm destabilised, reverted |
+| 8 | clip the single pitcher to 1 SD (iter43) | **kept**: A 4/10 → 6/10, B 31 → 32 |
+| 9 | minimum-jerk shape on the shoulder joints | A 5/10, IR peak 6,078, reverted |
+| 10 | pelvis and trunk rates ±1 SD | elbow 40.4–41.1°, no gain |
+| 11 | abduction and horizontal adduction ±1 SD | elbow 39.5–41.1°, no gain |
+| 12 | ER at MER ±1 SD | −1 SD reaches elbow 34.1° but launch −21.7°, speed 125 km/h |
+| 13 | carry_spin "zero" (Yamaguchi 2025) | A 5/10, axis 2:11 but spin 1,989 rpm, not kept |
+
+### Next
+
+1. The gyro spin. 186 of 252 rad/s is about the velocity axis. Measure the
+   pronation rate at release and the hand's angular velocity split by joint;
+   the pronation is the only hinge whose axis is close to the velocity.
+2. The elbow's hold-torque reversal at 115 ms. It is the shoulder's
+   acceleration, and rule 1 allows re-shaping the curve between targets. The
+   minimum-jerk re-fit was tried on the whole ER curve and made the IR peak
+   worse; the next attempt should hold the ER *rate* targets and re-shape only
+   between 0.81T and 1.03T.
+3. The wrist flexion peak (1,783 against 2,954 ± 789). It is at z −1.00 in the
+   single pitcher and the model still lands 1.48 SD low, so the model is
+   losing 400 °/s somewhere between the reference and the hand.
