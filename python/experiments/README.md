@@ -1161,3 +1161,78 @@ env-gated and off by default. A 6/10, overshoot 3.352, B 32/41, unchanged.
 31 tests pass.
 
 Log: iter46：計測のみ、A 6/10・B 32/41不変、脂の伸展は回転の遠心モーメントで押される（k=0.44でも要因子は3.7–8.0 SD外）
+
+## iter47: the B table's time base, and the acceleration clip
+
+Two things were suspected of causing the shoulder's IR overshoot (5,390 °/s
+against Roach's 4,290 ± 651). Neither is the cause.
+
+### The commanded-acceleration clip is not binding
+
+`scratch.qacc` is clipped at ±1,500 rad/s² before the inverse dynamics. The
+comment there says the published arm accelerations reach 13,000 rad/s², so the
+clip looked like the reason the shoulder cannot track. Sweeping it:
+
+| clip (rad/s²) | IR peak | elbow at release | speed | spin |
+|---|---|---|---|---|
+| 1,500 | 6,607 | 40.80° | 84.8 mph | 2,408 rpm |
+| 3,000 | 6,607 | 40.80° | 84.8 mph | 2,408 rpm |
+| 6,000 | 6,607 | 40.80° | 84.8 mph | 2,408 rpm |
+| 13,000 | 6,607 | 40.80° | 84.8 mph | 2,408 rpm |
+
+Identical to four digits. The commanded accelerations never reach 1,500, so the
+clip is inert. Reverted.
+
+### The B table judges the fractional rows on the wrong cycle
+
+`measure.py` sets `T = CYCLE_S[0]` = 139 ms, the published mean cycle. But the
+research values are fractions of *each pitcher's own* cycle, and this model's
+cycle is 132.8 ms (the reference's is 130.8 ms, from z[0] = −0.483). So every
+row at 0.62T, 0.80T, 0.90T, 0.91T, 1.03T and 1.08T is judged up to 6.7 ms late.
+
+Judging on the model's own cycle:
+
+| row | value | mean ± SD | z at T = 139 | z at T = 132.8 |
+|---|---|---|---|---|
+| ER at 1.08T | 10.13° | 64 ± 35 | −1.54 fail | −0.80 pass |
+| wrist flexion peak time | 150.5 ms | 142 ± 14 | +0.61 pass | +1.05 fail |
+
+Same count (32/46), overshoot 15.462 → 15.562, and one previously passing row
+fails. Under the improvement rule that is not an improvement, so the time base
+is left as it is. The inconsistency is real and is recorded here rather than
+silently fixed: the honest reading is that "ER at 1.08T" is a pass and "wrist
+flexion peak time" is a fail, and the two cancel.
+
+### The cycle cannot be lengthened to match
+
+If the model's cycle were the published mean, both time bases would agree.
+Setting z[0] = 0 (cycle 141.6 ms):
+
+| z[0] | release | A | A overshoot | B | B overshoot |
+|---|---|---|---|---|---|
+| −0.483 (current) | 132.8 ms | 6/10 | 3.317 | 32/46 | 15.464 |
+| 0.000 | 141.6 ms | 4/10 | 3.692 | 32/46 | 16.880 |
+| +0.500 | 151.2 ms | 4/10 | 4.987 | 31/46 | 18.336 |
+| +1.000 | 161.5 ms | 1/10 | 5.766 | 31/46 | 25.774 |
+
+Worse on every count. Not kept.
+
+Nothing kept this iteration. A 6/10, overshoot 3.317, B 32/46. 31 tests pass.
+
+Log: iter47：クリップは効いていない（全て同値）・B表の時間基準は不一致だが差し引きで改善なし・サイクル延長は悪化、どれも取り消し
+
+### Next
+
+1. The elbow angle is a rule-6 contradiction (iter46 tables). Deferred.
+2. The spin axis is the finger roll (iter44 measurement). The finger parameter
+   search is deferred by the user, so this is deferred with evidence.
+3. The index finger force (188.9 N against 125) is the same finger roll. Deferred
+   with the same evidence.
+4. Still open and not yet attacked: the wrist flexion peak (1,783 against
+   2,954 ± 789, muscle-limited at the Delp clip), the shoulder compression
+   (906 against 1,090 ± 110), and the elbow varus (116 against 96).
+5. The shoulder's IR overshoot (5,390 against 4,290 ± 651) is not the
+   acceleration clip. The next measurement is the gh ball joint's own tracking
+   error in the 120–145 ms window, where the raw IR rate peaks at 6,607 °/s
+   at 140.3 ms against the reference's 4,290 at 135 ms, even though the
+   whole-cycle tracking rms is 0.43°.
