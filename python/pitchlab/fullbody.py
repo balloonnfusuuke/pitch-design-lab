@@ -1626,7 +1626,11 @@ def simulate_delivery(
     hand_err = []
     keys = ("t", "pelvis_w", "trunk_w", "elbow_w", "ir_w", "wrist_w", "sep", "fer", "fwd", "lat", "rot",
             "ir_moment", "varus", "sh_comp", "el_comp", "elbow_deg", "ball_wx", "ball_wy", "ball_wz", "contacts",
-            "pelvis_vy", "lead_knee_deg", "grf_lead_y", "grf_lead_z", "grf_trail_y", "grf_trail_z")
+            "pelvis_vy", "lead_knee_deg", "grf_lead_y", "grf_lead_z", "grf_trail_y", "grf_trail_z",
+            # Instrumentation for the literature table: the model's own
+            # abduction, horizontal adduction, wrist flexion and the two
+            # closure angles, measured the way `literature.py` defines them.
+            "abd", "hadd", "wrist_deg", "pel_closure", "sh_closure")
     log: dict[str, list[float]] = {k: [] for k in keys}
     contributions: dict[str, np.ndarray] = {}
     sampled = False
@@ -2057,6 +2061,15 @@ def simulate_delivery(
         log["lat"].append(math.degrees(math.atan2(-zt[0], zt[2])))
         # Stodden's torso angle: the shoulder line's heading in the horizontal plane.
         log["rot"].append(math.degrees(math.atan2(R_up[1, 0], R_up[0, 0])))
+        # The same two headings in `literature.py`'s convention (90 = glove side
+        # toward home), plus the arm's abduction and horizontal adduction in the
+        # thorax frame, so every published angle can be compared like for like.
+        log["pel_closure"].append(math.degrees(math.atan2(-R_pel[1, 0], R_pel[0, 0])))
+        log["sh_closure"].append(math.degrees(math.atan2(-R_up[1, 0], R_up[0, 0])))
+        d_arm = (el - sh) / max(float(np.linalg.norm(el - sh)), 1e-9)
+        log["abd"].append(math.degrees(math.acos(float(np.clip(-d_arm @ R_up[:, 2], -1.0, 1.0)))))
+        log["hadd"].append(math.degrees(math.atan2(float(d_arm @ R_up[:, 1]), float(d_arm @ R_up[:, 0]))))
+        log["wrist_deg"].append(math.degrees(float(data.qpos[J.q["wrist_flex"]])))
         f_s, m_s = _interaction(model, data, bids["humerus"], sh)
         f_e, m_e = _interaction(model, data, bids["forearm"], el)
         log["ir_moment"].append(float(m_s @ R_hum[:, 2]))
