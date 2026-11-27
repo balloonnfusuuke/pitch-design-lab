@@ -1046,3 +1046,15 @@ is not the swing plane. That is the next thing to measure.
 3. The wrist flexion peak (1,783 against 2,954 ± 789). It is at z −1.00 in the
    single pitcher and the model still lands 1.48 SD low, so the model is
    losing 400 °/s somewhere between the reference and the hand.
+
+## iter45: the elbow flexor limit is 61 N·m, not 77
+
+`ELBOW_FLEX_LIMIT_NM` was 77.0, taken from Holzbaur's cited isometric flexion
+peak. The agreed limit is Fleisig's 61 ± 11 N·m, so the constant is 61.0 and
+the test that guards it asserts 61.0.
+
+Nothing moves: the elbow's applied flexion torque peaks at +56.5 N·m, so the
+tighter box is never reached. A 6/10, overshoot 3.352, B 32/41, unchanged.
+31 tests pass.
+
+Log: iter45：−3.8/+3.8°、136.5 km/h、2,408 rpm、2:52、肩1.04×/肘1.81×、指189/125 N、不合格（A 6/10、B 32/41）

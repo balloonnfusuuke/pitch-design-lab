@@ -246,11 +246,9 @@ WRIST_ULNAR_LIMIT_NM = 11.9
 # Fleisig dissertation Table 2: peak elbow flexion torque during arm
 # acceleration 61 ± 11 N·m. Holzbaur, Murray, Delp, Ann Biomed Eng 33:829
 # (2005) cite an experimental isometric extension peak of 52 N·m and a
-# flexion peak near 77 N·m. Positive elbow torque is flexion.
-# Holzbaur, Murray, Delp (Ann Biomed Eng 33:829, 2005) cite an experimental
-# flexion peak near 77 N·m. Their model's own flexion peak is 103 N·m and is
-# not used. Extension stays the experimental 52 N·m they cite.
-ELBOW_FLEX_LIMIT_NM = 77.0
+# flexion peak near 77 N·m; the 77 is not used, because the agreed limit is
+# Fleisig's 61. Positive elbow torque is flexion.
+ELBOW_FLEX_LIMIT_NM = 61.0
 ELBOW_EXT_LIMIT_NM = 52.0
 # Holzbaur 2005: supination moment-generating capacity is 8 N·m with the arm
 # in neutral rotation at 0° of elbow flexion. Pronation's peak is only in

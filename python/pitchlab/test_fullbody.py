@@ -169,11 +169,11 @@ class LiteratureDelivery(unittest.TestCase):
         self.assertEqual(drive["mode"], "forward")
         # Pronation is a passive whip. Wrist flexion and ulnar deviation add
         # an open-loop EMG torque, still inside Delp. Holzbaur: forearm
-        # 8 N·m, elbow −52 to 77 N·m.
+        # 8 N·m. Elbow: Fleisig's 61 N·m flexion, Holzbaur's 52 N·m extension.
         self.assertLessEqual(abs(drive["applied_peak_nm"]["wrist_flex"]), 18.7 + 1e-6)
         self.assertLessEqual(abs(drive["applied_peak_nm"]["wrist_dev"]), 15.3 + 1e-6)
         self.assertLessEqual(abs(drive["applied_peak_nm"]["pronation"]), 8.0 + 1e-6)
-        self.assertLessEqual(drive["applied_peak_nm"]["elbow"], 77.0 + 1e-6)
+        self.assertLessEqual(drive["applied_peak_nm"]["elbow"], 61.0 + 1e-6)
         self.assertGreaterEqual(drive["applied_peak_nm"]["elbow"], -52.0 - 1e-6)
         self.assertLess(drive["above_isometric_fraction"]["wrist_dev"], 0.5)
         self.assertLess(drive["above_isometric_fraction"]["pronation"], 0.5)
