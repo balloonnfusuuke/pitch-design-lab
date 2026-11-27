@@ -726,3 +726,33 @@ That is the thing to measure next, and it is the same conclusion iter38
 reached from the other direction.
 
 Log: iter42：−3.0/+7.7°、137.7 km/h、2,286 rpm、2:36、肩1.02×/肘1.78×、指176/142 N、不合格（A 4/10、B 31/41）
+
+## iter43: the single pitcher inside 1 SD, which is what B asks for
+
+`single_pitcher.json` was calibrated with `Z_LIMIT = 2.5`, so two published
+values sat outside their own SD: trunk forward at release at z −1.92 (25.5°
+against 37 ± 6) and the wrist flexion rate at z −1.56 (1,723 against
+2,954 ± 789). B asks for every published value inside its SD, so those two
+cannot be right whatever the simulation does.
+
+Both are clipped to −1.00 and `z_limit` is recorded as 1.0. Nothing else
+moves. Measured:
+
+| | A pass | A overshoot | B inside | launch v/h | speed | rpm | axis | varus | elbow | fingers |
+|---|---|---|---|---|---|---|---|---|---|---|
+| iter42 | 4/10 | 3.251 | 31/41 | −3.0/+7.7 | 38.3 | 2,286 | 2:36 | 114 | 39.8 | 176/142 |
+| iter43 | 6/10 | 3.352 | 32/41 | −3.8/+3.8 | 37.9 | 2,408 | 2:52 | 116 | 40.8 | 189/— |
+
+Two rows pass that did not: the lateral launch angle (+7.7 → +3.8, inside
+±5) and the spin rate (2,286 → 2,408, inside 2,100–2,500). The overshoot sum
+rises slightly (3.251 → 3.352) because the spin axis moves from 96 to 112
+minutes, but the pass count is what decides, and it went up.
+
+The lateral launch angle was being held inside ±5 by the trunk sitting 11.5°
+less forward than published. That is the trade the old calibration made and
+it is not available any more.
+
+Remaining A failures: spin axis 112 min, elbow varus 1.81×, elbow at release
+40.8°, index force 189 N.
+
+Log: iter43：−3.8/+3.8°、136.4 km/h、2,408 rpm、2:52、肩1.02×/肘1.81×、指189/— N、不合格（A 6/10、B 32/41）
