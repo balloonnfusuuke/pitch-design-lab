@@ -1812,3 +1812,70 @@ Log: iter57：パルプ節点を21→7に粗くすると指力は0.03%に収束�
 2. **Elbow curve shape 0.62T–0.91T** (rule 1) for the varus 112 → ≤96.
 3. **Peak times**: compare the five as fractions of FC→release.
 4. **Finger roll** for the spin axis and the elbow at release.
+
+## iter58: the IR-peak overshoot is inherited from the reference
+
+iter54 showed the model's gh joint rotates at 4,965–5,016 °/s against Roach's
+4,290 ± 651. The question was whether the model or the reference is wrong.
+The reference's own gh axial rate (`ref.ball["gh"][1][:, 2]`, the humerus-frame
+z component) is:
+
+| t (ms) | reference axial rate (°/s) |
+|---|---|
+| 110 | −1,007 |
+| 120 | −4,059 |
+| 125 | −5,088 |
+| 130 | −5,161 |
+| 135 | −4,353 |
+
+So the **reference itself is 19% above Roach**. The model is faithful; the
+overshoot is inherited. The reference's ER curve already carries Roach's
+−4,290 ± 651 as a rate target at 1.03T, but the weighted fit misses it by 44%
+(−6,169 fitted against −4,290 targeted) because the angle targets pull the
+other way.
+
+### Re-fitting the ER shape (rule 1)
+
+The ER curve's average rate over [0.81T, 1.08T] is 3,925 °/s — inside Roach's
+band. Only the sigmoid peak is too high, so this is a curve-shape problem, not
+a target problem. The ER curve's `jerk_scale` was swept (more smoothing flattens
+the rate peak):
+
+| jerk_scale | reference IR peak | at | rate @1.03T |
+|---|---|---|---|
+| 1.5e8 (current) | −6,617 | 141.0 ms | −6,169 |
+| 4.5e7 (0.3×) | −4,801 | 126.7 ms | −4,066 |
+| 1.5e7 (0.1×) | −4,844 | 127.3 ms | −3,469 |
+| 4.5e6 (0.03×) | −4,762 | 128.6 ms | −3,495 |
+| 1.5e6 (0.01×) | **−4,289** | 132.2 ms | −3,699 |
+
+At 0.01× the reference's peak lands on Roach's 4,290 exactly. Both were run:
+
+| | current | 0.01× | 0.3× |
+|---|---|---|---|
+| A | 6/10, over 2.436 | 2/10, over 5.689 | 2/10, over 7.945 |
+| B | 33/41 | 32/41 | 33/41 |
+| IR peak | 5,412 (fail) | **pass** | pass |
+| ER at 1.08T | 9.86 (fail) | **pass** | 27.91 (fail) |
+| elbow varus | 1.75× (fail) | **1.44× (pass)** | 1.98× (fail) |
+| spin | 2,252 | **1,030 (fail)** | 2,832 (fail) |
+| speed | 39.21 | 35.54 (fail) | 33.33 (fail) |
+| launch v | −0.65 | +1.89 (fail) | −19.34 (fail) |
+
+So the ER curve is load-bearing for the spin: flattening its rate peak fixes
+the IR peak, the ER at 1.08T and even the varus, but the spin collapses and the
+launch leaves the band. The ER curve cannot be re-shaped on its own — the spin
+comes from the wrist and finger roll that the ER rate drives.
+
+Reverted. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter58：IRピーク超過は参照側（参照自身の軸回旋ピークが5,161でRoachの4,290より19%高い）。ER曲線のjerk_scaleを下げると参照ピークは4,289に一致しIRピーク・ER 1.08T・内反が合格するが、回転数が1,030 rpmに落ちてA 2/10。ER曲線は回転数の担い手なので単独では変えられない
+
+### Next
+
+1. **Re-fit the ER shape together with the wrist/finger roll** so the spin is
+   held while the axial rate comes down. The two are one problem.
+2. **Coarsen the pulp bed** (7 nodes) and re-fit the grip on it — the converged
+   computation (iter57).
+3. **Peak times**: compare the five as fractions of FC→release.
+4. **Elbow curve shape 0.62T–0.91T** for the varus.
