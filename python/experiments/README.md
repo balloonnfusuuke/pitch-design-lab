@@ -1299,3 +1299,73 @@ Log: iter48：手首は筋限界（参照自体が z−1.00）・内反ピーク
    change, not a research-value change. Re-shape the ER curve between 0.81T and
    1.03T holding the angle targets and the 1.03T rate target.
 3. The shoulder compression (906 against 1,090 ± 110) is still unexamined.
+
+## iter49: three SD moves that improve every A failure at once
+
+The varus decomposition did not reproduce the logged contact forces (a scratch
+`mj_forward` + `mj_rnePostConstraint` gives 308 N·m against the logged 170.1 at
+110 ms, because the contact solve is not reproducible from qpos/qvel alone), so
+the varus was attacked by sweeping the research values instead. Sixteen single
+SD moves, each run end to end:
+
+| move | A | A overshoot | B | B overshoot | varus | speed |
+|---|---|---|---|---|---|---|
+| baseline | 6/10 | 3.352 | 32/46 | 15.462 | 116.0 | 84.8 mph |
+| elbow at 0.55T −1 | 6/10 | 2.882 | 32/46 | **10.665** | 113.4 | 87.4 mph |
+| elbow at 0.55T +1 | 4/10 | 3.719 | 31/46 | 20.968 | 137.1 | 87.5 mph |
+| elbow at 0.62T −1 | 5/10 | 3.687 | 30/46 | 22.877 | 141.5 | 89.4 mph |
+| elbow at 0.62T +1 | 3/10 | 10.048 | 29/46 | 11.558 | 98.4 | 87.7 mph |
+| wrist rate −1 | 6/10 | 3.352 | 32/46 | 15.462 | 116.0 | 84.8 mph |
+| wrist rate +1 | 2/10 | 5.983 | 31/46 | 24.363 | 123.0 | 82.8 mph |
+| abduction at 0.62T −1 | 6/10 | 2.750 | 32/46 | 15.291 | 116.9 | 85.3 mph |
+| abduction at 0.62T +1 | 4/10 | 3.622 | 32/46 | 16.371 | 112.8 | 83.0 mph |
+| abduction at 0.90T −1 | 6/10 | 3.675 | 32/46 | 16.023 | 117.5 | 84.4 mph |
+| abduction at 0.90T +1 | 4/10 | 2.840 | 32/46 | 14.884 | 113.8 | 83.8 mph |
+| horizontal adduction at 0.62T −1 | 2/10 | 6.081 | 32/46 | 17.051 | 125.5 | 85.6 mph |
+| horizontal adduction at 0.62T +1 | 6/10 | 3.609 | 32/46 | 14.335 | 112.4 | 84.5 mph |
+| horizontal adduction at 0.80T −1 | 6/10 | **2.592** | 32/46 | 15.296 | 116.4 | 85.0 mph |
+| horizontal adduction at 0.80T +1 | 2/10 | 6.059 | 34/46 | 12.607 | 118.8 | 76.8 mph |
+| ER at MER −1 | 4/10 | 7.040 | 31/46 | 14.965 | 137.0 | 77.8 mph |
+| ER at MER +1 | 6/10 | 2.976 | 32/46 | 15.581 | 121.6 | 85.3 mph |
+
+Three moves improve both metrics with the same pass counts. Combining them:
+
+| combination | A | A overshoot | B | B overshoot | varus | speed |
+|---|---|---|---|---|---|---|
+| baseline | 6/10 | 3.352 | 32/46 | 15.462 | 116.0 | 84.8 mph |
+| elbow 0.55T + hadd 0.80T | 6/10 | 3.167 | 32/46 | 10.585 | 112.5 | 87.5 mph |
+| **elbow 0.55T + hadd 0.80T + abd 0.62T** | **6/10** | **2.359** | **32/46** | **10.640** | 112.6 | 87.7 mph |
+| elbow 0.55T + abd 0.62T | 5/10 | 2.917 | 32/46 | 10.715 | 113.5 | 87.5 mph |
+
+**Kept:** z[14] = −1.000 (elbow 88° at 0.55T, Fleisig 99 ± 11), z[28] = −1.000
+(horizontal adduction 11° at 0.80T, Fleisig 18 ± 7), z[31] = −1.000 (abduction
+73° at 0.62T, Fleisig 1995 94 ± 21). All three are inside their published SD.
+
+Every A failure improves at once:
+
+| A row | before | after | overshoot before → after |
+|---|---|---|---|
+| spin axis | 2:52 (112 min) | 1:27 (87 min) | 1.367 → 0.950 |
+| elbow varus | 1.81× (116 N·m) | 1.76× (113 N·m) | 0.209 → 0.173 |
+| elbow at release | 40.80° | 36.32° | 0.675 → 0.395 |
+| index force | 188.9 N | 173.8 N | 1.101 → 0.841 |
+
+The passing rows stay passing: speed 39.21 m/s (141.2 km/h, was 37.93), spin
+2,262 rpm (was 2,408), launch −0.51/+1.38° (was −3.79/+3.85), shoulder IR
+1.04×, middle finger 125.6 N.
+
+A 6/10, overshoot 3.352 → **2.359**. B 32/46, overshoot 15.462 → **10.640**.
+31 tests pass.
+
+Log: iter49：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:27、肩1.04×/肘1.76×、指174/126 N、不合格（A 6/10、B 32/41）——全失敗項目が同時に改善
+
+### Next
+
+1. The three moves are all at −1 SD. The next sweep should push each past −1
+   (to −1.5, −2) to find where the improvement stops, and re-check the
+   combinations at the new points.
+2. The elbow at release is now 36.32° against 14–30°, down from 40.80°. The
+   rule-6 evidence in iter46 was computed at the old state; it needs redoing
+   before the item is deferred.
+3. The spin axis is now 1:27 against 1:00 ± 30 min, down from 2:52. Also worth
+   re-measuring before deferring.
