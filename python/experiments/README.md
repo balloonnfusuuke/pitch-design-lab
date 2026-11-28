@@ -1978,3 +1978,48 @@ Log: iter62：骨盤速度−1で骨盤ピーク時刻が34.10に近づきAは�
 3. **7-node pulp bed**: re-fit the grip with the finger flexion or the pulp
    stiffness, not the torque cap (iter59).
 4. **Elbow curve shape 0.62T–0.91T** for the varus.
+
+## iter63: the cycle length is the peak-time lever, but it costs the spin
+
+iter61 said the model releases 8.80 ms before the published T. The cause is
+`z[0]`: the cycle is at −0.48 SD, so `BR_time` is 130.79 ms against the
+published 139 ms. The cycle was moved toward the mean:
+
+| z[0] | cycle | A | A over | B | B over | pelvis pk | trunk pk | trunk fwd pk | elbow ext pk | IR pk | spin |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| −0.48 (current) | 130.8 | **6/10** | 2.436 | **33/41** | 10.561 | 32.10 | 58.70 | 121.35 | 117.15 | 134.05 | 2,252 |
+| −0.30 | 133.9 | 6/10 | 2.956 | 32/41 | 18.522 | 33.65 | 60.70 | 124.25 | 120.05 | 137.15 | — |
+| −0.20 | 135.6 | 5/10 | 2.394 | 32/41 | 18.135 | 34.45 | 61.75 | 125.80 | 121.70 | 138.75 | — |
+| 0.00 | 139.0 | 5/10 | **1.839** | 32/41 | 18.712 | 36.00 | 63.85 | **129.00** | **124.90** | **142.10** | **2,023** |
+
+Published targets: pelvis 40.31, trunk 69.50, trunk fwd 129.27, elbow ext
+126.49, IR 143.17.
+
+At z[0] = 0 three of the five peak times land almost exactly (129.00 vs 129.27,
+124.90 vs 126.49, 142.10 vs 143.17) and the A overshoot drops to the lowest
+value yet (1.839 against 2.436). But the spin falls to 2,023 against the 2,100
+floor, and the wrist flexion peak time moves to 162.30 against 142 ± 14, so two
+previously passing rows fail. By the improvement rule that is worse, so all
+three are reverted.
+
+The spin is the blocker. It is already at the top of the roll window
+(`ROLL_BEFORE_PUSH_S = 0.0090`, Matsuo 2018's 8 ± 1 ms), and raising
+`GRIP_SQUEEZE_RAD` would push the index force (already 143.33 at z[0] = 0)
+further over 125. So the cycle cannot be lengthened until the spin has another
+lever.
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter63：周期を公表値139 msにすると5つのピーク時刻のうち3つがほぼ一致しAはみ出しも1.839（最小）になるが、回転数が2,023に落ち手首ピーク時刻も162.30になるので取り消し。回転数がブロッカーで、指ロール窓は既に上限（Matsuo 8±1 ms）
+
+### Next
+
+1. **A spin lever that is not the roll window.** The spin must come from the
+   wrist and finger roll (user rule), but the roll window is at its research
+   maximum and the squeeze raises the finger force. Candidates: the roll's
+   torque ramp (`ROLL_RAMP_S`), the finger flexion share (`FLEX_SHARE`), or the
+   release geometry. Once the spin holds at z[0] = 0, three peak times and the
+   A overshoot come with it.
+2. **ER flattening (0.1×) plus that spin lever** — 0.1× already gives B 35/41.
+3. **7-node pulp bed**: re-fit with the finger flexion, not the torque cap.
+4. **Elbow curve shape 0.62T–0.91T** for the varus.
