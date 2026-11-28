@@ -1532,3 +1532,56 @@ Log: iter52：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:28、肩1.04×/肘1.7
 3. The spin axis (1:28, overshoot 0.967) and the index force (177.4 N, overshoot
    0.903) are both finger-roll properties, deferred with the iter44 evidence.
 4. The elbow varus (1.75×, overshoot 0.169) is the smallest A overshoot left.
+
+## iter53: the varus is not reducible inside the SD without losing A passes
+
+The elbow varus is the smallest A overshoot left (1.75× against the 1.5×
+ceiling, overshoot 0.169). Twelve more single SD moves against it:
+
+| move | A | A overshoot | B | B overshoot | varus | speed | spin |
+|---|---|---|---|---|---|---|---|
+| current | 6/10 | 2.436 | 33/46 | 10.561 | 112.2 | 87.7 mph | 2,252 rpm |
+| pelvis rate −1 | 6/10 | 2.425 | 32/46 | 10.738 | 114.2 | 87.7 mph | 2,274 rpm |
+| pelvis rate +1 | 6/10 | 2.369 | 33/46 | 10.415 | 110.7 | 87.4 mph | 2,241 rpm |
+| trunk rate −1 | 5/10 | 2.588 | 33/46 | 11.421 | 123.9 | 90.0 mph | 2,126 rpm |
+| trunk rate +1 | 4/10 | 3.420 | 29/46 | 11.149 | **100.8** | 86.6 mph | 2,216 rpm |
+| ER rate −1 | 3/10 | 3.456 | 31/46 | 10.832 | 110.8 | 86.8 mph | 1,994 rpm |
+| ER rate +1 | 5/10 | 3.018 | 33/46 | 10.510 | 113.7 | 88.2 mph | 2,272 rpm |
+| elbow rate −1 | 4/10 | 4.490 | 31/46 | 10.634 | 112.2 | 87.5 mph | 2,258 rpm |
+| elbow rate +1 | 5/10 | 3.113 | 30/46 | 10.559 | 112.6 | 85.4 mph | 1,402 rpm |
+| abduction at FC −1 | 4/10 | 2.759 | 31/46 | 10.385 | 110.6 | 87.8 mph | 2,246 rpm |
+| abduction at FC +1 | 4/10 | 2.642 | 31/46 | 10.914 | 115.0 | 86.3 mph | 2,004 rpm |
+| abduction at 1.08T −1 | 6/10 | 2.591 | 33/46 | 10.685 | 110.2 | 87.0 mph | 2,133 rpm |
+| abduction at 1.08T +1 | 4/10 | 3.029 | 31/46 | 10.574 | 113.3 | 87.4 mph | 2,145 rpm |
+
+`trunk rate +1` is the only move that brings the varus near the ceiling (100.8
+N·m, z +3.07) and it costs two A passes. Every other move that lowers the
+varus lowers it by 1–2 N·m at most.
+
+### Why pelvis rate +1 was not kept
+
+`pelvis rate +1` is the only move that improves both judged metrics (A 2.436 →
+2.369, B 10.561 → 10.415) with the same pass counts. It was applied, measured
+and reverted, because it moves the pelvis rotation peak time from 32.1 ms to
+21.4 ms against Fleisig's 40.31 ms. That row has no published SD, so it is not
+in the judged count, but goal B names the pelvis rotation peak time explicitly.
+Trading a 47% error on a named research value for 2.7% of the overshoot is not
+the improvement the rule is meant to reward, so the change was reverted and the
+tree is clean.
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter53：内反はSD内では下げられない（trunk rate +1 で100.8 N·m だがA 4/10）・骨盤速度+1は判定小さく改善するが骨盤回旋ピーク時刻が21.4 msに悪化するので取り消し
+
+### Next
+
+1. The varus needs a 14% reduction and no SD move gives more than 2%. The next
+   lever is the elbow's extension rate at the varus peak (110 ms), which is
+   about 2,000 °/s. That is the elbow's own reference, already at −1 SD at
+   0.55T; the remaining freedom is the curve shape between 0.62T and 0.91T
+   (rule 1), which has not been re-fit since iter38.
+2. The shoulder closure at release (−13.38, z +1.04) is 0.38° out and costs an
+   A pass to fix.
+3. The elbow at release (36.38° against 14–30°), the spin axis (1:25, overshoot
+   0.917) and the index force (177.3 N, overshoot 0.901) are all coupled through
+   the release geometry, which is the finger roll's window and is deferred.
