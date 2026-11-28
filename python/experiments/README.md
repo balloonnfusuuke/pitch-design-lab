@@ -1672,3 +1672,96 @@ Log: iter55：肩クロージャのリリース値は体幹速度では動かな
    `carry_until`) and the grip/finger-force parameter search. These gate
    `elbow at release`, `spin axis` and `index force`.
 5. **At the Delp clip**: wrist flexion peak (1,929 vs 2,954 ± 789).
+
+## iter56: contact convergence — the body converges, the ball release does not
+
+The finger force jumps 140/189/154 N for tiny z[28] changes. Before judging any
+of it, the contact was checked for convergence: halve `TIMESTEP_S` and see what
+moves. All of the following are **numerical precision settings, not research
+values**.
+
+### What was ruled out
+
+| lever | result |
+|---|---|
+| solver `iterations` 50 → 200 → 800 | **identical** (177.38 / 126.02 / 2,252.3). The constraint solver is converged. |
+| contact `solref` 0.004 → 0.008 (softer) | much worse: launch +5.93° (out of band), index 288.75, and still not converged (288.75 vs 200.28). |
+| 1 kHz emulation as a 1 ms bin average instead of a point sample | index 177.38 → 196.84, still not converged (196.84 vs 224.97). Reverted. |
+| trace sampled every 10 steps (rate depended on dt) | fixed: `TRACE_HZ = 2000` gives the same 2 kHz at any dt. Baseline unchanged. |
+
+Spring-mass frequencies are all far below Nyquist, so stiffness is not the
+issue: pulp nodes 729 Hz, pad shear 436 Hz, contact 40 Hz, against 10 kHz at
+dt = 5e-5.
+
+### What the timestep actually moves
+
+dt = 5e-5 vs 2.5e-5:
+
+| quantity | 5e-5 | 2.5e-5 | change |
+|---|---|---|---|
+| pelvis rotation peak | 631.10 | 631.10 | 0.00% |
+| trunk rotation peak | 1,173.17 | 1,173.37 | 0.02% |
+| elbow at 0.62T | 98.75 | 98.74 | 0.01% |
+| elbow extension peak | 2,476.89 | 2,476.03 | 0.03% |
+| ER at MER | 185.18 | 185.18 | 0.00% |
+| abduction at 0.62T | 88.16 | 88.16 | 0.00% |
+| lead knee at release | 35.60 | 35.65 | 0.14% |
+| stride | 0.83 | 0.83 | 0.00% |
+| shoulder IR moment | 214.39 | 214.08 | 0.14% |
+| elbow varus moment | 112.21 | 112.26 | 0.04% |
+| **index force** | **177.38** | **154.86** | **13%** |
+| **middle force** | **126.02** | **128.12** | **1.7%** |
+| **spin** | **2,252.3** | **2,111.8** | **6.2%** |
+| **IR peak 25 Hz** | **5,412** | **5,940** | **9.8%** |
+| **launch v/h** | **−0.65/+1.16** | **+0.18/+0.60** | — |
+
+The **body is converged to 0.14% or better**. Everything that depends on the
+ball leaving the fingers is not. So the instability is in the finger–ball
+contact, not in the body model.
+
+### The pulp nodes are the cause
+
+`pulp=False` removes the 21 compliant nodes per finger (and their seam pairs):
+
+| | dt 5e-5 | dt 2.5e-5 | change |
+|---|---|---|---|
+| index force | 98.83 | 98.78 | **0.05%** |
+| middle force | 145.80 | 145.58 | **0.15%** |
+| spin | 2,950.7 | 2,900.0 | 1.7% |
+| elbow at release | 37.18 | 37.14 | 0.11% |
+
+With the pulp off the finger force converges to 0.05%. The pulp bed is the
+non-convergent element. It is also load-bearing for the grip: without it the
+spin runs to 2,951 rpm and the launch goes to −6.20° lateral, both out of band.
+So it cannot simply be removed.
+
+Why it does not converge: each node is a 1.55 mm sphere of 0.19 g on a 1 mm
+slide, and the ball surface moves about 1.5 mm per 50 µs step at release speed
+— the same size as the node and the seam bumps (1.5 mm). The contact geometry
+is under-resolved in **space**, not in time, so no `solref`/`solimp`/iteration
+setting fixes it. The two honest fixes are a much smaller timestep (10× the
+runtime) or a coarser pulp bed (fewer, heavier nodes). Neither was done this
+iteration.
+
+### Consequence for the finger-force rows
+
+The 2 kHz trace undersamples the spikes. At 5 kHz the same run reports index
+197.07 and middle 132.73 — the middle force would **fail** (127 ceiling). The
+previously reported 177.38/126.02 are therefore an undersampling artifact, not
+a converged measurement. The trace rate was pinned at 2 kHz so the baseline
+does not move while the pulp is being fixed; the finger-force rows should be
+re-judged once the pulp converges.
+
+Nothing kept beyond `SOLVER_ITERATIONS` (overridable) and `TRACE_HZ` (fixed
+rate). A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter56：収束試験。体は0.14%以内で収束、ボールのリリースだけ6–13%動く。原因はパルプ節点（pulp=Falseで指力0.05%収束）。空間分解能の問題でsolref/solimp/反復では直らない。2 kHzの指力は undersampling で、5 kHzでは中指が127を超える
+
+### Next
+
+1. **Coarsen the pulp bed** (fewer, heavier nodes) until the finger force
+   converges at dt = 5e-5. Then re-judge the finger-force rows at 5 kHz.
+2. **Elbow curve shape 0.62T–0.91T** (rule 1) for the varus 112 → ≤96.
+3. **Peak times**: compare the five as fractions of FC→release before moving
+   anything.
+4. **Finger roll** for the spin axis and the elbow at release.

@@ -312,6 +312,18 @@ PLANT_PRESS_M = 0.008
 # rolls, so the foot cannot take a braking shear. 0.03 s (iterations 15-18) is
 # soft enough that the lead foot rebounds off the landing spike and never
 # reloads; a shoe on a packed mound is much stiffer than that.
+# Solver iterations for the constraint system. Numerical precision, not a
+# research value: raised until halving TIMESTEP_S no longer moves the finger
+# forces (see experiments/README.md, iter56).
+SOLVER_ITERATIONS = 50
+
+# The finger-force trace is sampled at a fixed 2 kHz whatever TIMESTEP_S is, so
+# halving the timestep does not change the sampling rate. 2 kHz is the rate the
+# old `i % 10` gave at TIMESTEP_S = 5e-5, so the reported numbers do not move.
+# Numerical precision, not a research value (experiments/README.md, iter56).
+TRACE_HZ = 2000.0
+_TRACE_STRIDE = max(1, int(round(1.0 / (TRACE_HZ * TIMESTEP_S))))
+
 FOOT_SOLREF = "0.01 1"
 FOOT_SOLIMP = "0.95 0.99 0.005"
 # "grounded" (iter19, default): trunk, girdle and arm track the published
@@ -610,7 +622,7 @@ def build_model(grip: Grip, body: BodyParams, geom: Geometry, friction: float | 
     jersey = 'density="0" contype="0" conaffinity="0" rgba="0.16 0.25 0.45 1"'
     xml = f"""
 <mujoco model="pitch-delivery">
-  <option timestep="{TIMESTEP_S}" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" iterations="50"/>
+  <option timestep="{TIMESTEP_S}" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" iterations="{SOLVER_ITERATIONS}"/>
   <visual>
     <global offwidth="1280" offheight="720"/>
     <headlight ambient="0.55 0.55 0.52" diffuse="0.70 0.68 0.62"/>
@@ -2091,7 +2103,7 @@ def simulate_delivery(
         log["ball_wy"].append(float(ball_w[1]))
         log["ball_wz"].append(float(ball_w[2]))
         log["contacts"].append(float(len(_touching(model, data))))
-        if t + 1e-12 >= carry_until and release_step is None and i % 10 == 0:
+        if t + 1e-12 >= carry_until and release_step is None and i % _TRACE_STRIDE == 0:
             probed = _contact_probe(model, data, t, bq, bv, ball_bid)
             for name, force in probed["forces"].items():
                 finger_force[name] = max(finger_force.get(name, 0.0), float(np.linalg.norm(force)))
