@@ -1879,3 +1879,102 @@ Log: iter58：IRピーク超過は参照側（参照自身の軸回旋ピーク�
    computation (iter57).
 3. **Peak times**: compare the five as fractions of FC→release.
 4. **Elbow curve shape 0.62T–0.91T** for the varus.
+
+## iter59: the 7-node bed cannot be re-fitted with the finger cap
+
+iter57 showed `PULP_CENTERS[::3]` converges the finger force to 0.03%. The bed
+runs hotter (index 129.00, middle 139.65 against 177.38/126.02), so the finger
+torque cap was lowered to bring the forces into range:
+
+| cap | A | A over | B | index | middle | spin | launch v |
+|---|---|---|---|---|---|---|---|
+| 0.88 (current) | 4/10 | 2.598 | 31/41 | 129.00 | 139.65 | 2,125 | +2.16 |
+| 0.82 | 4/10 | 13.517 | 32/41 | **543.42** | **454.85** | 2,166 | +1.16 |
+| 0.80 | 4/10 | 10.452 | 31/41 | **443.94** | **358.07** | 2,195 | +1.57 |
+
+Lowering the cap makes the forces **explode**, not fall: below the cap the
+finger collapses, the ball hits it, and the impact force rises. This is the
+same wall the 21-node bed hit at 0.8 (see the `FINGER_CAP_SCALE` comment). So
+the 7-node bed needs a different lever than the cap — the grip's finger flexion
+or the pulp stiffness — and that is a deeper re-fit than this session allowed.
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter59：7節点ベッドは指トルク上限では再フィットできない（0.82/0.80で指が潰れて543/444 Nに爆発）。握りの指屈曲かパルプ剛性が次のレバー
+
+## iter60: the ER flattening at intermediate smoothing
+
+iter58 found that flattening the ER curve fixes the IR peak, ER at 1.08T and
+the varus but collapses the spin. The two intermediate values whose reference
+peak is inside Roach's band were run:
+
+| ER jerk | A | A over | B | B over | spin | speed | launch v | index | middle |
+|---|---|---|---|---|---|---|---|---|---|
+| 1.0× (current) | **6/10** | 2.436 | 33/41 | 10.561 | 2,252 | 39.21 | −0.65 | 177.4 | 126.0 |
+| 0.1× | 4/10 | 2.592 | **35/41** | 17.562 | 2,423 | 38.84 | −5.61 | 153.0 | 148.6 |
+| 0.03× | 4/10 | **2.096** | 32/41 | 18.881 | 2,079 | 38.64 | −0.18 | 176.6 | 130.3 |
+
+0.1× gives the best B so far (35/41) and keeps the spin and speed in band, and
+0.03× gives the lowest A overshoot so far (2.096) with the launch in band. But
+both lose two A passes — the spin rate and the middle force — so by the
+improvement rule (a previously passing item failing is worse) both are
+reverted. The direction is still the right one; what is missing is the wrist
+and finger roll that carries the spin, which is the next step.
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter60：ER平滑化の中間値。0.1倍でB 35/41（最良）だがA 4/10、0.03倍でAはみ出し2.096（最小）だがA 4/10。回転数と中指が落ちるので取り消し
+
+## iter61: the five peak times are mostly a time-base offset
+
+The five peak times are all 6–9 ms early. Compared as fractions of the cycle
+(model release 130.20 ms, published T = 139.0 ms, difference 8.80 ms):
+
+| row | model ms | pub ms | diff | model/T | pub/T | verdict |
+|---|---|---|---|---|---|---|
+| pelvis rotation peak time | 32.10 | 40.31 | 8.21 | 0.2465 | 0.2900 | **15% early** |
+| trunk rotation peak time | 58.70 | 69.50 | 10.80 | 0.4508 | 0.5000 | **9.8% early** |
+| trunk forward rate peak time | 121.35 | 129.27 | 7.92 | 0.9320 | 0.9300 | correct (0.2%) |
+| elbow extension peak time | 117.15 | 126.49 | 9.34 | 0.8998 | 0.9100 | correct (1.1%) |
+| IR peak time | 134.05 | 143.17 | 9.12 | 1.0296 | 1.0300 | correct (0.04%) |
+
+So three of the five are **correct as fractions of the cycle**; the apparent
+6–9 ms offset is the model releasing 8.80 ms before the published T. Only the
+pelvis and trunk rotation peak times are genuinely early. The root cause of the
+offset is the release time, not the shape of the delivery.
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter61：5つのピーク時刻のうち3つ（体幹前傾速度・肘伸展・内旋）は周期比で正しい。6–9 msのずれはリリースが公表Tより8.80 ms早いこと。本当に早いのは骨盤と体幹回旋の2つ
+
+## iter62: pelvis and trunk rate −1 SD
+
+The two genuinely early peak times were pushed later:
+
+| | current | pelvis rate −1 | trunk rate −1 |
+|---|---|---|---|
+| A | 6/10, over 2.436 | 6/10, over **2.425** | 5/10, over 2.588 |
+| B | 33/41 | **32/41** | 33/41 |
+| pelvis rotation peak time | 32.10 | 34.10 | 32.10 |
+| trunk rotation peak time | 58.70 | 58.75 | 59.80 |
+| spin axis | 88 min | 83 min | 78 min |
+
+`pelvis rate −1` moves the pelvis peak time toward the target (32.10 → 34.10)
+and lowers the A overshoot slightly, but it loses a B pass, which the
+improvement rule counts as worse. `trunk rate −1` moves the trunk peak time
+only 1.1 ms and loses an A pass. Both reverted.
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter62：骨盤速度−1で骨盤ピーク時刻が34.10に近づきAはみ出しも微減だがB合格が1つ減るので取り消し。体幹速度−1は1.1 msしか動かずA 5/10
+
+### Next
+
+1. **Make the model release at the published T (139 ms)** instead of 130.20 ms.
+   That alone fixes three of the five peak times (iter61). The lever is the
+   carry window and the finger roll, not the body.
+2. **ER flattening (0.1×) plus the wrist/finger roll** to hold the spin and the
+   middle force. 0.1× already gives B 35/41; it needs the spin carried.
+3. **7-node pulp bed**: re-fit the grip with the finger flexion or the pulp
+   stiffness, not the torque cap (iter59).
+4. **Elbow curve shape 0.62T–0.91T** for the varus.
