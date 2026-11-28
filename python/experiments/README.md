@@ -1236,3 +1236,66 @@ Log: iter47：クリップは効いていない（全て同値）・B表の時�
    error in the 120–145 ms window, where the raw IR rate peaks at 6,607 °/s
    at 140.3 ms against the reference's 4,290 at 135 ms, even though the
    whole-cycle tracking rms is 0.43°.
+
+## iter48: the wrist, the varus peak, and the IR peak's timing
+
+Three of the remaining B rows measured. None of them is a control problem.
+
+### The wrist flexion peak is muscle-limited
+
+The reference's own wrist flexion rate peaks at 2,163 °/s at 133.5 ms, which is
+z −1.00 against Barrentine's 2,954 ± 789 — the reference sits exactly on the
+SD edge. The model reaches 1,783 °/s with the applied wrist torque pinned at
+the 18.7 N·m Delp clip (raw demand 22.6). The hand plus ball is about
+0.009 kg·m² about the wrist, so reaching 2,160 °/s in 10 ms needs ~34 N·m,
+nearly twice the clip. The model's wrist rate also oscillates through the
+release window (−785, −158, +693, +1,245, +1,291, −576, −1,301 °/s at 5 ms
+steps) while the reference is smooth at 1,890–2,160. Muscle-limited, and the
+reference is already at the edge of the published SD.
+
+### The elbow varus peaks before the shoulder does
+
+The varus moment peaks at 170.2 N·m at 110.4 ms (13.4 Hz value 116.0). At
+110 ms the shoulder's internal rotation is only 1,009 °/s, so the varus peak is
+not the shoulder's IR peak — it is the elbow's own extension (about 2,000 °/s)
+and the wrist's flexion. Same inertial family as the elbow's hold torque, but
+it peaks earlier and is driven by the distal joints rather than the proximal
+ones. Not yet proven a contradiction; the next measurement is the varus with
+each joint group's velocity zeroed at 110 ms, the way iter46 did the elbow.
+
+### The IR peak is not the servo
+
+`SERVO_HZ` sets the tracking gains (kp = (2πf)², kd = 4πf). Sweeping it:
+
+| SERVO_HZ | A | A overshoot | B | B overshoot | IR peak | speed |
+|---|---|---|---|---|---|---|
+| 40 (current) | 6/10 | 3.352 | 32/46 | 15.462 | 5,390 | 84.8 mph |
+| 60 | 5/10 | 3.261 | 32/46 | 13.952 | 5,394 | 83.2 mph |
+| 80 | 4/10 | 2.727 | 31/46 | 15.563 | 5,393 | 81.5 mph |
+| 120 | 2/10 | 4.078 | 32/46 | 21.995 | 5,390 | 79.8 mph |
+
+The IR peak does not move at all, so the overshoot is not a gain problem. 60 Hz
+has the lowest B overshoot (13.952 against 15.462) but loses an A pass, and the
+rule puts A passes first. Not kept.
+
+What the numbers do say: at the reference's own peak time (135 ms) the model's
+raw IR rate is 4,463 °/s, which is z +0.27 against Roach's 4,290 ± 651 — fine.
+The model's peak is at 140.3 ms with 6,607 °/s, i.e. the shoulder keeps
+accelerating into internal rotation for 5 ms after the reference has started to
+decelerate. The B row is a peak-time error, not a magnitude error, and the peak
+time has no published SD.
+
+Nothing kept. A 6/10, overshoot 3.352, B 32/46. 31 tests pass.
+
+Log: iter48：手首は筋限界（参照自体が z−1.00）・内反ピークは110.4 msで肩より先・内旋ピークはサーボ係数に無関係（時刻のずれ）、どれも取り消し
+
+### Next
+
+1. The varus moment with each joint group's velocity zeroed at 110 ms, the way
+   iter46 did the elbow. If the distal joints dominate, the varus is the same
+   rule-6 family as the elbow angle and gets deferred with that evidence.
+2. The IR peak time. The model accelerates into IR 5 ms past the reference.
+   The peak time has no published SD, so moving it is a rule-1 curve-shape
+   change, not a research-value change. Re-shape the ER curve between 0.81T and
+   1.03T holding the angle targets and the 1.03T rate target.
+3. The shoulder compression (906 against 1,090 ± 110) is still unexamined.
