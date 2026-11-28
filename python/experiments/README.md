@@ -1592,3 +1592,39 @@ Log: iter53：内反はSD内では下げられない（trunk rate +1 で100.8 N�
 1:30 and a value of 88 min is 2:28, not 1:28. The iter49–iter53 entries above
 said 1:27/1:28/1:25; they are corrected to 2:27/2:28/2:25. The minute values and
 the overshoots were always right — only the clock strings were wrong.
+
+## iter54: is the IR-peak overshoot a measurement artifact?
+
+The B row `IR peak 25 Hz` compares the model's `ir_w` (5,412 °/s) with Roach
+2013's 4,290 ± 651. `ir_w` is `(w_hum − w_up)·d`, which includes the girdle's
+(sc_prot/sc_elev) rotation, while the reference's 4,290 is the gh ball joint's
+own axial rate. If the girdle contributed most of `ir_w`, the row would be
+comparing two different quantities.
+
+Added `log["ir_gh"]` = `−degrees(qvel[J.v["gh"] + 2])`, the gh joint's own
+axial rate, alongside `ir_w`. Instrumentation only, no behaviour change.
+
+| t (ms) | ir_w (all) | ir_gh (joint only) |
+|---|---|---|
+| 120 | 3,946 | −3,632 |
+| 125 | 5,004 | −4,478 |
+| 130 | 5,174 | −4,965 |
+| 135 | 4,515 | −5,016 |
+| 140 | 6,650 | −4,568 |
+| 145 | 5,013 | −3,593 |
+
+The gh joint's own rate is 4,965–5,016 °/s at 130–135 ms, the same magnitude as
+`ir_w`. The girdle's contribution is small and the overshoot is real: the model
+rotates the humerus about its long axis 16–17% faster than Roach's 4,290.
+
+This also explains why the Fleisig ER angle can track to 0.43° while the axial
+rate is 17% high: the Fleisig ER is the forearm's position relative to the
+trunk, not the humerus's axial rotation. The two are not the same quantity, so
+tracking one does not constrain the other. The axial rate is therefore an
+unconstrained degree of freedom in the current model — a candidate lever, but
+adding a constraint on it is a model change, not an SD move.
+
+Nothing kept beyond the diagnostic. A 6/10, overshoot 2.436, B 33/46, overshoot
+10.561. 31 tests pass.
+
+Log: iter54：IRピークの超過は計測ミスではない（gh関節単体でも4,965–5,016 °/s、ギルドルの寄与は小さい）・Fleisig ERは上腕の軸回旋ではないので両者は独立

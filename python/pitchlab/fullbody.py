@@ -1623,7 +1623,7 @@ def simulate_delivery(
     track_max: dict[str, tuple[float, float]] = {}
     hand_err = []
     keys = ("t", "pelvis_w", "trunk_w", "elbow_w", "ir_w", "wrist_w", "sep", "fer", "fwd", "lat", "rot",
-            "ir_moment", "varus", "sh_comp", "el_comp", "elbow_deg", "ball_wx", "ball_wy", "ball_wz", "contacts",
+            "ir_gh", "ir_moment", "varus", "sh_comp", "el_comp", "elbow_deg", "ball_wx", "ball_wy", "ball_wz", "contacts",
             "pelvis_vy", "lead_knee_deg", "grf_lead_y", "grf_lead_z", "grf_trail_y", "grf_trail_z",
             # Instrumentation for the literature table: the model's own
             # abduction, horizontal adduction, wrist flexion and the two
@@ -2058,6 +2058,7 @@ def simulate_delivery(
         log["trunk_w"].append(math.degrees(w_up[2]))
         log["elbow_w"].append(-math.degrees(data.qvel[J.v["elbow"]]))
         log["ir_w"].append(-math.degrees(float((w_hum - w_up) @ d)))
+        log["ir_gh"].append(-math.degrees(float(data.qvel[J.v["gh"] + 2])))
         log["wrist_w"].append(math.degrees(data.qvel[J.v["wrist_flex"]]))
         log["elbow_deg"].append(math.degrees(data.qpos[J.q["elbow"]]))
         log["sep"].append(math.degrees(_yaw(R_pel[:, 1]) - _yaw(R_up[:, 1])))
@@ -2187,7 +2188,7 @@ def simulate_delivery(
         release_pos = data.qpos[bq : bq + 3].copy()
     times = np.array(log["t"])
     series = {k: np.array(v) for k, v in log.items()}
-    for key in ("ir_moment", "varus", "sh_comp", "el_comp"):
+    for key in ("ir_gh", "ir_moment", "varus", "sh_comp", "el_comp"):
         series[f"{key}_raw"] = series[key]
         series[key] = lowpass(series[key], 1.0 / TIMESTEP_S)
     result = _summarize(grip, motion, body, ref, series, release_velocity, release_omega, release_pos, release_step,
