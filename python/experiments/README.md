@@ -1765,3 +1765,50 @@ Log: iter56：収束試験。体は0.14%以内で収束、ボールのリリー�
 3. **Peak times**: compare the five as fractions of FC→release before moving
    anything.
 4. **Finger roll** for the spin axis and the elbow at release.
+
+## iter57: coarsening the pulp bed converges, but needs re-tuning
+
+`PULP_CENTERS[::3]` takes the bed from 21 nodes to 7 per finger (each node
+0.19 g → 0.57 g). Numerical precision, not a research value.
+
+| | 21 nodes | 7 nodes | change |
+|---|---|---|---|
+| index force, dt 5e-5 | 177.38 | 129.00 | — |
+| index force, dt 2.5e-5 | 154.86 | 129.04 | **0.03%** |
+| middle force, dt 5e-5 | 126.02 | 139.65 | — |
+| middle force, dt 2.5e-5 | 128.12 | 139.14 | **0.37%** |
+| spin, dt 5e-5 / 2.5e-5 | 2,252 / 2,112 | 2,125 / 2,087 | 1.8% |
+| elbow at release, dt 5e-5 / 2.5e-5 | 36.35 / 36.46 | 36.76 / 36.77 | 0.03% |
+
+**The convergence problem is solved by the coarsening**: the finger force goes
+from 13% to 0.03% between timesteps. That confirms the diagnosis in iter56 —
+the bed was under-resolved in space, not in time.
+
+But the score regresses, because the grip changes with the bed:
+
+| | 21 nodes (kept) | 7 nodes |
+|---|---|---|
+| A | 6/10, over 2.436 | 4/10, over 2.598 |
+| B | 33/41, over 10.561 | 31/41, over 20.773 |
+| launch vertical | −0.65 (pass) | +2.16 (fail) |
+| spin axis | 2:28 (fail) | 2:50 (fail, worse) |
+| middle force | 126.02 (pass) | 139.65 (fail) |
+| ER at release | 108.65 (pass) | 111.77 (fail) |
+
+So the coarsened bed is the right computation but the grip was fitted against
+the 21-node bed. It needs re-fitting: the launch vertical, the spin axis and
+the middle force all move. That re-fit is the next step, not a revert of the
+diagnosis.
+
+Reverted (runtime patch only, no file change). A 6/10, overshoot 2.436, B
+33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter57：パルプ節点を21→7に粗くすると指力は0.03%に収束（診断どおり）。ただし握りが変わりA 4/10・B 31/41に悪化するので取り消し。粗いベッドに合わせた握りの再フィットが次の作業
+
+### Next
+
+1. **Re-fit the grip on the 7-node bed** (the converged one): launch vertical,
+   spin axis, middle force. Then re-judge the finger-force rows at 5 kHz.
+2. **Elbow curve shape 0.62T–0.91T** (rule 1) for the varus 112 → ≤96.
+3. **Peak times**: compare the five as fractions of FC→release.
+4. **Finger roll** for the spin axis and the elbow at release.
