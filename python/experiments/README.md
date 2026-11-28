@@ -1369,3 +1369,79 @@ Log: iter49：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:27、肩1.04×/肘1.7
    before the item is deferred.
 3. The spin axis is now 1:27 against 1:00 ± 30 min, down from 2:52. Also worth
    re-measuring before deferring.
+
+## iter50: the iter49 point is a local optimum, and the elbow/spin coupling
+
+Pushing the three iter49 moves past −1 SD, one at a time and together:
+
+| move | A | A overshoot | B | B overshoot | speed | spin |
+|---|---|---|---|---|---|---|
+| current (−1, −1, −1) | 6/10 | 2.359 | 32/46 | 10.640 | 87.7 mph | 2,262 rpm |
+| elbow 0.55T −1.5 | 3/10 | 3.123 | 33/46 | 10.673 | 83.7 mph | 2,420 rpm |
+| elbow 0.55T −2.0 | 1/10 | 16.433 | 31/46 | 15.801 | 78.3 mph | 1,763 rpm |
+| hadd 0.80T −1.5 | 4/10 | 3.707 | 29/46 | 11.615 | 89.3 mph | 2,155 rpm |
+| hadd 0.80T −2.0 | 4/10 | 12.306 | 29/46 | 13.691 | 91.4 mph | 2,242 rpm |
+| abd 0.62T −1.5 | 4/10 | 2.822 | 32/46 | 10.625 | 87.8 mph | 2,257 rpm |
+| abd 0.62T −2.0 | 4/10 | 3.004 | 32/46 | 10.632 | 87.8 mph | 2,258 rpm |
+| all −1.5 | 5/10 | 4.859 | 31/46 | 9.471 | 87.8 mph | 2,143 rpm |
+| all −2.0 | 6/10 | 8.465 | 29/46 | 12.627 | 92.1 mph | 2,400 rpm |
+
+Every push past −1 loses A passes. −1 is the optimum for each of the three.
+
+The remaining elbow reference indices at the new state:
+
+| move | A | A overshoot | B | B overshoot | elbow | speed | spin |
+|---|---|---|---|---|---|---|---|
+| current | 6/10 | 2.359 | 32/46 | 10.640 | 36.32° | 87.7 mph | 2,262 rpm |
+| elbow at FC −1 | 4/10 | 2.307 | 30/46 | 10.614 | 36.42° | 87.1 mph | 2,126 rpm |
+| elbow at FC +1 | 5/10 | 2.629 | 31/46 | 10.669 | 36.34° | 87.8 mph | 2,222 rpm |
+| elbow rate −1 | 4/10 | 4.472 | 31/46 | 10.714 | 36.97° | 87.5 mph | 2,256 rpm |
+| elbow rate +1 | 5/10 | 3.173 | 30/46 | 10.655 | 34.60° | 85.3 mph | 1,407 rpm |
+| elbow at 1.00T −1 | 6/10 | 2.430 | 30/46 | 9.847 | **24.58°** | 83.8 mph | **1,544 rpm** |
+| elbow at 1.00T +1 | 4/10 | 3.216 | 32/46 | 11.558 | 38.19° | 88.0 mph | 2,321 rpm |
+| elbow at 1.03T −1 | 4/10 | 6.329 | 31/46 | 13.181 | 39.87° | 90.4 mph | 2,125 rpm |
+| elbow at 1.03T +1 | 6/10 | **1.431** | 31/46 | 9.073 | 33.58° | 86.7 mph | 2,108 rpm |
+
+### The elbow and the spin rate are coupled
+
+`elbow at 1.00T −1` puts the elbow at 24.58°, inside the A band, for the first
+time. It costs the spin rate: 1,544 rpm against the 2,100 floor. So the elbow
+angle is not a hard contradiction after all — it is reachable, but only by
+giving up the spin rate. The two are coupled through the release geometry: a
+more extended elbow at release changes the hand's path and the finger roll's
+leverage.
+
+That changes the iter46 conclusion. The hold-torque proof still holds for the
+*current* reference (k = 0.36 at the new state, slightly stronger than 0.44),
+but the elbow's own target can be moved to −1 SD and the elbow then reaches
+24.58°. The item is therefore not deferred as a contradiction; it is a
+trade-off against the spin rate, and the next attempt is to find a point where
+both hold.
+
+### The best A overshoot loses a B row
+
+`elbow at 1.03T +1` gives the best A overshoot so far (1.431 against 2.359) and
+the elbow at 33.58°, but it pushes ER at release from 108.65° (z +0.73, pass) to
+112.59° (z +1.52, fail). A previously passing row fails, so it is not kept.
+Sweeping z[18] between 0.19 and 0.7 confirms it: every value above the current
+0.190 loses A passes (4/10 at 0.4, 0.5 and 0.6; 5/10 at 0.7).
+
+### iter49 also fixed ER at release
+
+Worth recording: ER at release is now 108.65° (z +0.73, pass). It was 95.73°
+(z −1.85, fail) before iter49. The three SD moves fixed it as a side effect.
+
+Nothing kept. A 6/10, overshoot 2.359, B 32/46, overshoot 10.640. 31 tests pass.
+
+Log: iter50：−1 SDが各項目の最適点・肒1.00Tを−1SDにすると肘24.58°で合格するが回転数1,544 rpmで不合格・肒と回転数はトレードオフ、取り消し
+
+### Next
+
+1. The elbow/spin trade-off. `elbow at 1.00T −1` gives the elbow but loses the
+   spin; `elbow at 1.03T +1` gives the A overshoot but loses ER at release.
+   Sweep the two together (z[17] and z[18]) on a grid to look for a point where
+   the elbow is under 30°, the spin stays above 2,100 rpm and ER at release
+   stays under 110°.
+2. The spin axis is now 1:27 (87 min) against 1:00 ± 30 min, overshoot 0.950.
+   Re-measure the finger-roll decomposition at this state before deferring it.
+3. The index force is now 173.8 N against 125, overshoot 0.841. Same.
