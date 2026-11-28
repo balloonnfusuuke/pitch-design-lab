@@ -1345,7 +1345,7 @@ Every A failure improves at once:
 
 | A row | before | after | overshoot before → after |
 |---|---|---|---|
-| spin axis | 2:52 (112 min) | 1:27 (87 min) | 1.367 → 0.950 |
+| spin axis | 2:52 (112 min) | 2:27 (87 min) | 1.367 → 0.950 |
 | elbow varus | 1.81× (116 N·m) | 1.76× (113 N·m) | 0.209 → 0.173 |
 | elbow at release | 40.80° | 36.32° | 0.675 → 0.395 |
 | index force | 188.9 N | 173.8 N | 1.101 → 0.841 |
@@ -1357,7 +1357,7 @@ The passing rows stay passing: speed 39.21 m/s (141.2 km/h, was 37.93), spin
 A 6/10, overshoot 3.352 → **2.359**. B 32/46, overshoot 15.462 → **10.640**.
 31 tests pass.
 
-Log: iter49：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:27、肩1.04×/肘1.76×、指174/126 N、不合格（A 6/10、B 32/41）——全失敗項目が同時に改善
+Log: iter49：−0.51/+1.38°、141.2 km/h、2,262 rpm、2:27、肩1.04×/肘1.76×、指174/126 N、不合格（A 6/10、B 32/41）——全失敗項目が同時に改善
 
 ### Next
 
@@ -1367,7 +1367,7 @@ Log: iter49：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:27、肩1.04×/肘1.7
 2. The elbow at release is now 36.32° against 14–30°, down from 40.80°. The
    rule-6 evidence in iter46 was computed at the old state; it needs redoing
    before the item is deferred.
-3. The spin axis is now 1:27 against 1:00 ± 30 min, down from 2:52. Also worth
+3. The spin axis is now 2:27 against 1:00 ± 30 min, down from 2:52. Also worth
    re-measuring before deferring.
 
 ## iter50: the iter49 point is a local optimum, and the elbow/spin coupling
@@ -1442,7 +1442,7 @@ Log: iter50：−1 SDが各項目の最適点・肒1.00Tを−1SDにすると肘
    Sweep the two together (z[17] and z[18]) on a grid to look for a point where
    the elbow is under 30°, the spin stays above 2,100 rpm and ER at release
    stays under 110°.
-2. The spin axis is now 1:27 (87 min) against 1:00 ± 30 min, overshoot 0.950.
+2. The spin axis is now 2:27 (87 min) against 1:00 ± 30 min, overshoot 0.950.
    Re-measure the finger-roll decomposition at this state before deferring it.
 3. The index force is now 173.8 N against 125, overshoot 0.841. Same.
 
@@ -1486,7 +1486,7 @@ Log: iter51：z[17]×z[18]のグリッドに肒・回転数・ERが三つとも�
    release. That is the finger roll's window (`ROLL_BEFORE_PUSH_S`,
    `carry_until`), which the user deferred as a parameter search. Record it as
    deferred with this evidence.
-2. The spin axis is 1:27 (87 min) against 1:00 ± 30 min, overshoot 0.950, and
+2. The spin axis is 2:27 (87 min) against 1:00 ± 30 min, overshoot 0.950, and
    the index force is 173.8 N against 125, overshoot 0.841. Both are finger-roll
    properties and both are deferred with the iter44 and iter49 evidence.
 3. Still open and not yet attacked: the shoulder compression (906 against
@@ -1520,7 +1520,7 @@ previously passing row fails, so this is an improvement under the rule.
 
 31 tests pass.
 
-Log: iter52：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:28、肩1.04×/肘1.75×、指177/126 N、不合格（A 6/10、B 33/41）——体幹前傾を回復
+Log: iter52：−0.51/+1.38°、141.2 km/h、2,262 rpm、2:28、肩1.04×/肘1.75×、指177/126 N、不合格（A 6/10、B 33/41）——体幹前傾を回復
 
 ### Next
 
@@ -1529,7 +1529,7 @@ Log: iter52：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:28、肩1.04×/肘1.7
 2. The elbow at release is 36.35° against 14–30°, and the iter51 grid shows the
    elbow, spin and ER at release cannot all hold. The next lever is the release
    geometry (the finger roll's window), which the user deferred.
-3. The spin axis (1:28, overshoot 0.967) and the index force (177.4 N, overshoot
+3. The spin axis (2:28, overshoot 0.967) and the index force (177.4 N, overshoot
    0.903) are both finger-roll properties, deferred with the iter44 evidence.
 4. The elbow varus (1.75×, overshoot 0.169) is the smallest A overshoot left.
 
@@ -1582,6 +1582,13 @@ Log: iter53：内反はSD内では下げられない（trunk rate +1 で100.8 N�
    (rule 1), which has not been re-fit since iter38.
 2. The shoulder closure at release (−13.38, z +1.04) is 0.38° out and costs an
    A pass to fix.
-3. The elbow at release (36.38° against 14–30°), the spin axis (1:25, overshoot
+3. The elbow at release (36.38° against 14–30°), the spin axis (2:25, overshoot
    0.917) and the index force (177.3 N, overshoot 0.901) are all coupled through
    the release geometry, which is the finger roll's window and is deferred.
+
+### Correction: the clock convention
+
+`_clock_minutes` maps 1:00 to 0 min, so the A band [−30, 30] min is 12:30 to
+1:30 and a value of 88 min is 2:28, not 1:28. The iter49–iter53 entries above
+said 1:27/1:28/1:25; they are corrected to 2:27/2:28/2:25. The minute values and
+the overshoots were always right — only the clock strings were wrong.
