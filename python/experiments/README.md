@@ -1628,3 +1628,47 @@ Nothing kept beyond the diagnostic. A 6/10, overshoot 2.436, B 33/46, overshoot
 10.561. 31 tests pass.
 
 Log: iter54：IRピークの超過は計測ミスではない（gh関節単体でも4,965–5,016 °/s、ギルドルの寄与は小さい）・Fleisig ERは上腕の軸回旋ではないので両者は独立
+
+## iter55: the shoulder closure at release is not a trunk-rate problem
+
+`shoulder closure at release` is −13.35 against Stodden 2001's −21 ± 7.3, i.e.
+0.35° outside the band (z +1.05). The B row is measured at the model's own
+release (130.2 ms), which is the correct time base, so the value is right.
+
+The closure is still moving after release: at 139 ms it is −18.69, already
+inside the band. The model's closure is about 9 ms late, not wrong in
+magnitude. From MER (112.6 ms) to release the model closes 15.35° in 17.6 ms
+(872 °/s) where the reference closes 23° in 18.2 ms (1,264 °/s).
+
+Trunk rotation rate is the obvious driver, so z[6] was swept:
+
+| z[6] | A | A over | B | B over | closure@rel | spin | launch v/h | mid | idx |
+|---|---|---|---|---|---|---|---|---|---|
+| +0.0 | 6/10 | 2.393 | 33/41 | 18.551 | −13.35 | 2,243 | −0.67/+1.34 | 125.9 | 176.9 |
+| +0.5 | 4/10 | 2.215 | 30/41 | 21.609 | −13.23 | 2,181 | +0.25/+0.34 | 128.1 | 164.6 |
+| +1.0 | 4/10 | 3.420 | 29/41 | 23.149 | −13.06 | 2,216 | +1.05/+0.16 | 129.3 | 234.2 |
+
+The trunk rate moves the closure by 0.29° for a full SD and costs two A passes
+(launch vertical leaves the band, middle force crosses 127). It is not the
+lever. The closure is set by the girdle's protraction after MER, which is
+already at its reference; the remaining freedom is the sc_prot curve shape
+between 0.81T and 1.00T (rule 1).
+
+Nothing kept. A 6/10, overshoot 2.436, B 33/46, overshoot 10.561. 31 tests pass.
+
+Log: iter55：肩クロージャのリリース値は体幹速度では動かない（+1 SDで0.29°、A 2つ失う）・9 ms遅れの問題で、残る自由度は0.81T–1.00Tのsc_prot曲線形（ルール1）
+
+### Next
+
+1. **sc_prot curve shape 0.81T–1.00T** (rule 1). Fixes `shoulder closure at
+   release` (0.35° out) and possibly `ER at 1.08T`. Not re-fit since iter38.
+2. **Elbow curve shape 0.62T–0.91T** (rule 1). The varus needs 14% and no SD
+   move gives more than 2%.
+3. **The gh axial rate is an unconstrained DOF** (iter54). The Fleisig ER angle
+   tracks to 0.43° while the gh joint's own axial rate is 4,965–5,016 °/s
+   against Roach's 4,290 ± 651. Adding a constraint on the axial rate is a model
+   change, not an SD move, and is the cleanest route to the `IR peak 25 Hz` row.
+4. **Deferred by the user**: the finger roll's window (`ROLL_BEFORE_PUSH_S`,
+   `carry_until`) and the grip/finger-force parameter search. These gate
+   `elbow at release`, `spin axis` and `index force`.
+5. **At the Delp clip**: wrist flexion peak (1,929 vs 2,954 ± 789).
