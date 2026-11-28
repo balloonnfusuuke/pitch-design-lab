@@ -1492,3 +1492,43 @@ Log: iter51：z[17]×z[18]のグリッドに肒・回転数・ERが三つとも�
 3. Still open and not yet attacked: the shoulder compression (906 against
    1,090 ± 110) and the wrist flexion peak (1,783 against 2,954 ± 789, at the
    Delp clip).
+
+## iter52: recovering the trunk-forward row iter49 cost
+
+iter49's three SD moves pushed two B rows just outside their band: shoulder
+closure at release (−13.35 against −21 ± 7.3, z +1.05) and trunk forward at
+release (30.72 against 37 ± 6, z −1.05). Both are within 0.6° of the edge.
+
+| move | A | A overshoot | B | B overshoot | shoulder closure | trunk forward |
+|---|---|---|---|---|---|---|
+| current | 6/10 | 2.359 | 32/46 | 10.640 | −13.35 z +1.05 | 30.72 z −1.05 |
+| z[8] = 0.85 | 4/10 | 3.222 | 32/46 | 10.584 | −13.92 z +0.97 pass | 30.58 z −1.07 |
+| z[8] = 0.90 | 5/10 | 2.231 | 33/46 | 10.550 | −13.74 z +1.00 pass | 30.66 z −1.06 |
+| **z[10] = −0.95** | **6/10** | **2.436** | **33/46** | **10.561** | −13.35 z +1.05 | **31.01 z −1.00 pass** |
+| z[10] = −0.90 | 5/10 | 2.506 | 33/46 | 10.521 | −13.35 z +1.05 | 31.30 z −0.95 pass |
+| z[8] = 0.90, z[10] = −0.95 | 5/10 | 2.230 | 33/46 | 10.461 | −13.70 z +1.00 pass | 30.93 z −1.01 |
+
+**Kept:** z[10] = −0.950 (trunk forward 31.3° at release, Fleisig 37 ± 6). It
+recovers the trunk-forward row and keeps all six A passes. The shoulder-closure
+row cannot be recovered without losing an A pass: z[8] = 0.90 fixes it but takes
+A to 5/10, and the combination does the same.
+
+A 6/10, overshoot 2.359 → 2.436 (the A rows move by less than 0.1° each; the
+overshoot rises because the index force goes 173.8 → 177.4 N). B 32/46 →
+**33/46**, overshoot 10.640 → 10.561. The pass count rises by one and no
+previously passing row fails, so this is an improvement under the rule.
+
+31 tests pass.
+
+Log: iter52：−0.51/+1.38°、141.2 km/h、2,262 rpm、1:28、肩1.04×/肘1.75×、指177/126 N、不合格（A 6/10、B 33/41）——体幹前傾を回復
+
+### Next
+
+1. The shoulder closure at release (−13.35 against −21 ± 7.3) is 0.35° out and
+   costs an A pass to fix. It is the last marginal B row.
+2. The elbow at release is 36.35° against 14–30°, and the iter51 grid shows the
+   elbow, spin and ER at release cannot all hold. The next lever is the release
+   geometry (the finger roll's window), which the user deferred.
+3. The spin axis (1:28, overshoot 0.967) and the index force (177.4 N, overshoot
+   0.903) are both finger-roll properties, deferred with the iter44 evidence.
+4. The elbow varus (1.75×, overshoot 0.169) is the smallest A overshoot left.
