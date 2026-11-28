@@ -1445,3 +1445,50 @@ Log: iter50：−1 SDが各項目の最適点・肒1.00Tを−1SDにすると肘
 2. The spin axis is now 1:27 (87 min) against 1:00 ± 30 min, overshoot 0.950.
    Re-measure the finger-roll decomposition at this state before deferring it.
 3. The index force is now 173.8 N against 125, overshoot 0.841. Same.
+
+## iter51: the elbow/spin/ER grid has no solution
+
+The iter50 next step was a grid over z[17] (elbow 22 ± 4 at 1.00T) and z[18]
+(elbow 19 ± 4 at 1.03T), looking for a point where the elbow is under 30°, the
+spin stays above 2,100 rpm and ER at release stays under 110°.
+
+| z[17] | z[18] | A | A overshoot | B | B overshoot | elbow | ER at release | spin |
+|---|---|---|---|---|---|---|---|---|
+| 0.19 (current) | 0.19 | 6/10 | 2.359 | 32/46 | 10.640 | 36.32° | 108.65° pass | 2,262 pass |
+| −1.00 | 0.19 | 6/10 | 2.431 | 30/46 | 9.847 | 24.58° | 124.15° z +3.83 | 1,544 fail |
+| −1.00 | 0.60 | 4/10 | 3.560 | 31/46 | 9.414 | 23.19° | 125.22° z +4.04 | 1,556 fail |
+| −1.00 | 1.00 | 6/10 | 2.728 | 31/46 | 9.916 | 21.99° | 127.82° z +4.56 | 1,480 fail |
+| −0.50 | 0.19 | 5/10 | 3.469 | 30/46 | 9.806 | 28.48° | 119.93° z +2.99 | 1,643 fail |
+| −0.50 | 0.60 | 5/10 | 2.567 | 30/46 | 9.294 | 26.94° | 120.69° z +3.14 | 1,584 fail |
+| −0.50 | 1.00 | 6/10 | 2.324 | 31/46 | 8.806 | 25.42° | 121.78° z +3.36 | 1,617 fail |
+| 0.00 | 0.19 | 4/10 | 3.563 | 31/46 | 10.054 | 32.22° | 115.15° z +2.03 | 1,846 fail |
+| 0.00 | 0.60 | 4/10 | 3.535 | 31/46 | 9.550 | 30.55° | 117.28° z +2.46 | 1,779 fail |
+| 0.00 | 1.00 | 6/10 | 2.630 | 31/46 | 8.805 | 29.07° | 117.82° z +2.56 | 1,709 fail |
+
+Every point that brings the elbow under 30° costs the spin rate (1,480–1,846
+against the 2,100 floor) and pushes ER at release to z +2.0 or worse. The
+current point is the only one in the grid where the spin and ER at release both
+pass, and it is the only one with B 32/46.
+
+The coupling is geometric: extending the elbow at release swings the hand
+through a different arc, which changes both the finger roll's leverage (the
+spin) and the forearm's angle relative to the trunk (the ER). The three cannot
+be moved independently by the elbow's reference alone.
+
+Nothing kept. A 6/10, overshoot 2.359, B 32/46, overshoot 10.640. 31 tests pass.
+
+Log: iter51：z[17]×z[18]のグリッドに肒・回転数・ERが三つとも合格する点なし・現状が唯一の安定点、取り消し
+
+### Next
+
+1. The elbow/spin/ER coupling is geometric, so the next lever is not the elbow's
+   reference but the release geometry itself: the hand's path between 0.9T and
+   release. That is the finger roll's window (`ROLL_BEFORE_PUSH_S`,
+   `carry_until`), which the user deferred as a parameter search. Record it as
+   deferred with this evidence.
+2. The spin axis is 1:27 (87 min) against 1:00 ± 30 min, overshoot 0.950, and
+   the index force is 173.8 N against 125, overshoot 0.841. Both are finger-roll
+   properties and both are deferred with the iter44 and iter49 evidence.
+3. Still open and not yet attacked: the shoulder compression (906 against
+   1,090 ± 110) and the wrist flexion peak (1,783 against 2,954 ± 789, at the
+   Delp clip).
