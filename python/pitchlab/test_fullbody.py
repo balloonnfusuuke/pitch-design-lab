@@ -186,6 +186,40 @@ class LiteratureDelivery(unittest.TestCase):
         self.assertGreater(drive["stance_fz_set_bw"], 0.005)
         self.assertGreater(drive["lead_fz_plant_bw"], 0.05)
 
+    def test_distal_forward_roll_timing_and_diagnostics(self) -> None:
+        drive = self.r.distal_drive
+        self.assertAlmostEqual(self.r.contact_ms, drive["contact_ms"], places=6)
+        self.assertGreater(drive["carry_shift_ms"], 2.0)
+        self.assertLess(drive["carry_shift_ms"], 12.0)
+        self.assertGreater(drive["push_off_ms"], drive["ref_push_off_ms"])
+        self.assertGreater(self.r.contact_ms, 6.0)
+        self.assertLess(self.r.contact_ms, 15.0)
+        self.assertTrue(math.isfinite(drive["palm_vel_angle_at_push_deg"]))
+
+
+class DistalTiming(unittest.TestCase):
+    def test_distal_forward_false_keeps_reference_push_off(self) -> None:
+        from unittest import mock
+        from pitchlab.fullbody import default_motion, simulate_delivery
+
+        m = default_motion()
+        with mock.patch.dict(os.environ, {"PITCHLAB_T_START": "0.0"}):
+            r = simulate_delivery("four-seam", m, distal_forward=False)
+        drive = r.distal_drive
+        self.assertEqual(drive["mode"], "tracking")
+        self.assertAlmostEqual(drive["carry_shift_ms"], 0.0, places=6)
+        self.assertAlmostEqual(drive["push_off_ms"], drive["ref_push_off_ms"], places=6)
+        self.assertGreater(r.contact_ms, 0.0)
+
+    def test_solve_pronation_distal_forward_is_finite_and_near_kinematic(self) -> None:
+        from pitchlab.fullbody import default_motion, solve_pronation
+
+        m = default_motion()
+        off_ref = solve_pronation(m, "four-seam", distal_forward=False)
+        off_distal = solve_pronation(m, "four-seam", distal_forward=True)
+        self.assertTrue(math.isfinite(off_distal))
+        self.assertLessEqual(abs(off_distal - off_ref), 30.0)
+
 
 @unittest.skipUnless(obp.enabled() and obp._cache_file(obp.DEFAULT_PITCH).exists(),
                      f"OBP validation is opt-in ({obp.ELIGIBLE_ENV}=1) and needs the cached pitch")

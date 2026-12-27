@@ -152,6 +152,7 @@ class DeliveryResult:
     mass_kg: float = 0.0
     pronation_offset_deg: float = 0.0
     push_off_ms: float = 0.0  # finger roll ends here: peak speed of the palm-held ball point
+    contact_ms: float = 0.0  # actual finger-ball contact duration (release_ms - carry_until_ms)
     # Same loads low-passed like Fleisig et al. (1995): 13.4 Hz, Winter's dual-pass 2nd order.
     fleisig_loads: dict[str, tuple[float, float]] = field(default_factory=dict)
     # Same loads low-passed like Roach et al. (2013): 25 Hz. This is the set the
@@ -985,12 +986,165 @@ def palm_alignment(motion: Motion, offsets_deg: np.ndarray, grip: Grip | str = "
     return out, push
 
 
-def solve_pronation(motion: Motion, grip: Grip | str = "four-seam") -> float:
+def _distal_push_off(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    J: _Joints,
+    ref: Reference,
+    carry_local: np.ndarray,
+    palm_sid: int,
+    tip_sids: list[int],
+    inverse_model: mujoco.MjModel | None = None,
+    guided: bool = True,
+) -> tuple[float, float, float]:
+    """Push-off time on the `distal_forward` trajectory (carry-only dry run).
+
+    Runs a lightweight contact-free integration from foot contact (t = 0)
+    through the release window with `WHIP_HINGES` driven by `_whip_torque`
+    and no ball contact. Push-off is the peak of the rolling fingertips'
+    normal push velocity `v_tip · n_palm` (or `v_held · n_palm` if no roll
+    fingertips are given), i.e. when the hand stops accelerating the ball
+    along the palm normal.
+
+    Returns `(push_off_s, palm_dot, palm_vel_angle_deg)` at push-off.
+    """
+    dry_model = copy.deepcopy(model)
+    if guided:
+        dry_model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+    else:
+        leather_gid = mujoco.mj_name2id(dry_model, mujoco.mjtObj.mjOBJ_GEOM, "leather")
+        if leather_gid >= 0:
+            dry_model.geom_contype[leather_gid] = 0
+            dry_model.geom_conaffinity[leather_gid] = 0
+    if inverse_model is None:
+        inv_model = copy.deepcopy(dry_model)
+        inv_model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+        inv_model.actuator_gainprm[:] = 0.0
+        inv_model.actuator_biasprm[:] = 0.0
+    else:
+        inv_model = inverse_model
+
+    ddata = mujoco.MjData(dry_model)
+    scratch = mujoco.MjData(inv_model)
+    i0 = int(np.searchsorted(ref.t, 0.0))
+    i1 = min(int(np.searchsorted(ref.t, ref.release + 0.030)), len(ref.t) - 1)
+    if i1 <= i0 + 8:
+        t_fallback = push_off_time(model, data, J, ref, carry_local, palm_sid)
+        return t_fallback, float("nan"), float("nan")
+
+    _set_reference_state(ddata, J, ref, i0, BALLS, HINGES, pelvis=True)
+    for f in FINGERS:
+        for j in ("mcp", "pip", "dip"):
+            jid = _jid(model, f"{f}_{j}")
+            aid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"{f}_{j}_act")
+            q_adr = int(model.jnt_qposadr[jid])
+            val = float(data.qpos[q_adr])
+            ddata.qpos[q_adr] = val
+            ddata.ctrl[aid] = val
+    mujoco.mj_forward(dry_model, ddata)
+
+    wn = 2.0 * math.pi * SERVO_HZ
+    kp, kd = wn * wn, 2.0 * wn
+    pv = J.v["pelvis_free"]
+    leg_dofs = np.array(
+        [J.v[n] + k for n in KINEMATIC_BALLS for k in range(3)] + [J.v[n] for n in KINEMATIC_HINGES],
+        dtype=int,
+    )
+    upper_bid = _body(dry_model, "upper_trunk")
+    sh_sid = mujoco.mj_name2id(dry_model, mujoco.mjtObj.mjOBJ_SITE, "shoulder")
+    el_sid = mujoco.mj_name2id(dry_model, mujoco.mjtObj.mjOBJ_SITE, "elbow")
+    wr_sid = mujoco.mj_name2id(dry_model, mujoco.mjtObj.mjOBJ_SITE, "wrist")
+    mer_time = float(ref.events["MER_time"])
+
+    ts: list[float] = []
+    x_held: list[np.ndarray] = []
+    x_tip: list[np.ndarray] = []
+    normals: list[np.ndarray] = []
+    lo_t = ref.release - 0.030
+    for i in range(i0, i1):
+        t = float(ref.t[i])
+        _set_reference_state(ddata, J, ref, i, KINEMATIC_BALLS, KINEMATIC_HINGES, pelvis=True)
+        scratch.qpos[:] = ddata.qpos
+        scratch.qvel[:] = ddata.qvel
+        scratch.qacc[:] = 0.0
+        scratch.qacc[pv : pv + 3] = ref.pelvis["acc"][i]
+        scratch.qacc[pv + 3 : pv + 6] = ref.pelvis["a"][i]
+        for name in BALLS:
+            q_ref, w_ref, a_ref = ref.ball[name]
+            acc = a_ref[i].copy()
+            if name in DRIVEN_BALLS:
+                q = ddata.qpos[J.q[name] : J.q[name] + 4]
+                err = quat_log(quat_mul(quat_conj(q), q_ref[i]))
+                w = ddata.qvel[J.v[name] : J.v[name] + 3]
+                acc += kp * err + kd * (w_ref[i] - w)
+            scratch.qacc[J.v[name] : J.v[name] + 3] = acc
+        for name in HINGES:
+            q_ref, qd_ref, qdd_ref = ref.hinge[name]
+            if name in WHIP_HINGES:
+                scratch.qacc[J.v[name]] = 0.0
+            else:
+                acc = float(qdd_ref[i])
+                if name in DRIVEN_HINGES:
+                    e = float(q_ref[i] - ddata.qpos[J.q[name]])
+                    acc += kp * e + kd * (float(qd_ref[i]) - ddata.qvel[J.v[name]])
+                scratch.qacc[J.v[name]] = acc
+        scratch.qacc[leg_dofs] = np.clip(scratch.qacc[leg_dofs], -1500.0, 1500.0)
+        mujoco.mj_inverse(inv_model, scratch)
+        ddata.qfrc_applied[:] = 0.0
+        ddata.qfrc_applied[J.skeleton] = scratch.qfrc_inverse[J.skeleton]
+        if PASSIVE_ER_NM_PER_DEG > 0.0:
+            R_up = _rot(ddata, upper_bid)
+            fer = fleisig_er_deg(
+                R_up[:, 1], R_up[:, 2],
+                ddata.site_xpos[sh_sid], ddata.site_xpos[el_sid], ddata.site_xpos[wr_sid],
+            )
+            if fer > PASSIVE_ER_ONSET_DEG:
+                ddata.qfrc_applied[int(J.v["gh"]) + 2] += PASSIVE_ER_NM_PER_DEG * (fer - PASSIVE_ER_ONSET_DEG)
+        for name in WHIP_HINGES:
+            q = float(ddata.qpos[J.q[name]])
+            qd = float(ddata.qvel[J.v[name]])
+            q_ref_n = float(ref.hinge[name][0][i])
+            _, applied = _whip_torque(name, q, qd, q_ref_n, t, mer_time)
+            ddata.qfrc_applied[int(J.v[name])] = applied
+        if t >= lo_t and (i - i0) % 4 == 0:
+            mujoco.mj_kinematics(dry_model, ddata)
+            Rp = np.array(ddata.site_xmat[palm_sid]).reshape(3, 3)
+            held_p = ddata.site_xpos[palm_sid] + Rp @ carry_local
+            ts.append(t)
+            x_held.append(held_p)
+            if tip_sids:
+                x_tip.append(np.mean([ddata.site_xpos[s] for s in tip_sids], axis=0))
+            else:
+                x_tip.append(held_p)
+            normals.append(Rp[:, 2].copy())
+        mujoco.mj_step(dry_model, ddata)
+
+    if len(ts) < 3:
+        t_fallback = push_off_time(model, data, J, ref, carry_local, palm_sid)
+        return t_fallback, float("nan"), float("nan")
+    T = np.array(ts)
+    N = np.array(normals)
+    Vh = np.gradient(np.array(x_held), T, axis=0)
+    Vt = np.gradient(np.array(x_tip), T, axis=0)
+    v_push = np.sum(Vt * N, axis=1)
+    k = int(np.argmax(v_push))
+    vh_k = Vh[k]
+    nrm = float(np.linalg.norm(vh_k))
+    dot = float(N[k] @ vh_k / nrm) if nrm > 1e-9 else float("nan")
+    ang = math.degrees(math.acos(float(np.clip(dot, -1.0, 1.0)))) if math.isfinite(dot) else float("nan")
+    return float(T[k]), dot, ang
+
+
+def solve_pronation(motion: Motion, grip: Grip | str = "four-seam", *, distal_forward: bool = False) -> float:
     """Pronation offset (no measurement): the palm behind the ball at push-off.
 
     The same criterion that calibrated OBP's global 140°, applied to a motion
     whose pronation was not measured. Coarse 15° grid, then 3° around the
     best, each with push-off recomputed at the current best.
+
+    When `distal_forward=True`, refines the offset around the kinematic
+    solution using the `distal_forward` dry-run trajectory so palm alignment
+    matches the actual dynamical push-off pose.
     """
     best = 0.0
     for grid in (np.arange(-180.0, 180.0, 15.0), None):
@@ -998,6 +1152,30 @@ def solve_pronation(motion: Motion, grip: Grip | str = "four-seam") -> float:
             grid = best + np.arange(-15.0, 15.1, 3.0)
         a, _ = palm_alignment(motion, grid, grip, push_offset_deg=best)
         best = float(grid[int(np.argmax(a))])
+    if not distal_forward:
+        return best
+
+    if isinstance(grip, str):
+        grip = GRIPS[grip]
+    body = BodyParams(height_m=motion.height_m, mass_kg=motion.mass_kg)
+    t1 = motion.release + 0.032
+    ref0 = _reference(motion, body, best, t1, t0=0.0)
+    model = build_model(grip, body, ref0.geometry, pulp=False)
+    data, J, local, palm_sid = _held_ball(model, grip, ref0)
+    tip_sids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"{f}_pad") for f in grip.roll_fingers]
+    state = (data.qpos.copy(), data.qvel.copy())
+    for grid in (best + np.arange(-24.0, 24.1, 6.0), None):
+        if grid is None:
+            grid = best + np.arange(-6.0, 6.1, 3.0)
+        scores = np.full(len(grid), -2.0)
+        for idx, off in enumerate(grid):
+            r = _reference(motion, body, float(off), t1, t0=0.0)
+            data.qpos[:], data.qvel[:] = state
+            mujoco.mj_forward(model, data)
+            _, dot, _ = _distal_push_off(model, data, J, r, local, palm_sid, tip_sids)
+            if math.isfinite(dot):
+                scores[idx] = dot
+        best = float(grid[int(np.argmax(scores))])
     return best
 
 
@@ -1478,6 +1656,7 @@ def simulate_delivery(
     carry_allow_m: float | None = None,
     distal_forward: bool = True,
     body_mode: str = "grounded",
+    align_pronation_distal: bool = False,
 ):
     """Integrate one delivery. Default motion: the calibrated single pitcher (no dataset).
 
@@ -1526,7 +1705,12 @@ def simulate_delivery(
         grip = GRIPS[grip]
     if motion is None:
         motion = default_motion()
-    body, ref = prepare(motion, body, grip)
+    if distal_forward and align_pronation_distal and motion.pronation_deg is None:
+        body = body or BodyParams(height_m=motion.height_m, mass_kg=motion.mass_kg)
+        distal_offset = solve_pronation(motion, grip, distal_forward=True)
+        ref = _reference(motion, body, distal_offset, motion.release + AFTER_RELEASE_S, float(motion.time[0]))
+    else:
+        body, ref = prepare(motion, body, grip)
     model = build_model(grip, body, ref.geometry, friction, pulp=pulp, ball=ball)
     if model_hook is not None:
         model_hook(model)
@@ -1608,9 +1792,20 @@ def simulate_delivery(
     carry_local = R_palm.T @ (data.qpos[bq : bq + 3] - data.site_xpos[palm_sid])
     carry_rot = R_palm.T @ _rot(data, ball_bid)
     state = (data.qpos.copy(), data.qvel.copy())
-    release = push_off_time(model, data, J, ref, carry_local, palm_sid)
+    ref_release = push_off_time(model, data, J, ref, carry_local, palm_sid)
     data.qpos[:], data.qvel[:] = state
     mujoco.mj_forward(model, data)
+    palm_dot_at_push = float("nan")
+    palm_angle_at_push = float("nan")
+    if distal_forward and roll_start_s is None:
+        tip_sids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"{f}_pad") for f in grip.roll_fingers]
+        release, palm_dot_at_push, palm_angle_at_push = _distal_push_off(
+            model, data, J, ref, carry_local, palm_sid, tip_sids, inverse_model=inverse_model, guided=guided
+        )
+        data.qpos[:], data.qvel[:] = state
+        mujoco.mj_forward(model, data)
+    else:
+        release = ref_release
     carry_until = release - ROLL_BEFORE_PUSH_S if roll_start_s is None else roll_start_s
     carry_until += roll_delay_s
     # Stevenson (1985): the thumb leaves ~6 ms before the ball, which leaves
@@ -2206,6 +2401,7 @@ def simulate_delivery(
     result = _summarize(grip, motion, body, ref, series, release_velocity, release_omega, release_pos, release_step,
                         min_finger, sq_err, n_err, hand_err, contributions, hand_speed, times)
     result.push_off_ms = release * 1000.0
+    result.contact_ms = float(result.release_ms - carry_until * 1000.0)
     result.finger_force_n = finger_force
     release_t = float(times[release_step]) if release_step is not None else float(times[-1])
     result.finger_force_parts = _finger_force_parts(finger_trace, release_t)
@@ -2268,6 +2464,12 @@ def simulate_delivery(
     result.distal_drive = {
         "mode": "forward" if distal_forward else "tracking",
         "body_mode": body_mode,
+        "contact_ms": result.contact_ms,
+        "carry_until_ms": float(carry_until * 1000.0),
+        "ref_push_off_ms": float(ref_release * 1000.0),
+        "push_off_ms": float(release * 1000.0),
+        "carry_shift_ms": float(carry_until * 1000.0 - (ref_release - ROLL_BEFORE_PUSH_S) * 1000.0),
+        "palm_vel_angle_at_push_deg": float(palm_angle_at_push),
         "grf_source": "inverse-dynamics root force, lever rule" if guided else "foot-mound contact",
         "tracking_rms_by_joint_deg": {
             n: math.degrees(math.sqrt(track_sq[n] / max(track_n[n], 1))) for n in track_sq
@@ -2566,6 +2768,11 @@ def _distal_line(r: DeliveryResult) -> str:
                 f"{side} Fy {g[side]['fy_min']:+.2f} to {g[side]['fy_max']:+.2f}  Fz {g[side]['fz_min']:+.2f} to {g[side]['fz_max']:+.2f}"
                 for side in ("lead", "trail")
             )
+        )
+    if "contact_ms" in d and "carry_shift_ms" in d:
+        parts.append(
+            f"  roll timing: contact {d['contact_ms']:.2f} ms  carry_until {d['carry_until_ms']:.2f} ms  "
+            f"push-off {d['push_off_ms']:.2f} ms (ref {d['ref_push_off_ms']:.2f}, shift {d['carry_shift_ms']:+.2f} ms)"
         )
     if "wrist_deviation_deg" in d:
         w = d["wrist_deviation_deg"]
