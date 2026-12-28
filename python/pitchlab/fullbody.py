@@ -282,7 +282,7 @@ WHIP_HINGES = ("pronation", "wrist_flex", "wrist_dev")
 # cap, not a copied cell. Onset is foot contact. The ramp reaches the peak
 # at MER and holds through release. A 40 ms rise at the end of early cocking
 # is a guess so the command is not a step.
-WRIST_EMG_PEAK = {"wrist_flex": 1.0, "wrist_dev": 0.15}
+WRIST_EMG_PEAK = {"wrist_flex": 1.0, "wrist_dev": 0.0}
 WRIST_EMG_RAMP_S = 0.040
 # Ligament end-range, AAOS typical values, so a passive wrist cannot spin past
 # the joint. Flexion 80°, extension 70°, radial 20°, ulnar 30°, pronation and
@@ -612,7 +612,7 @@ def build_model(grip: Grip, body: BodyParams, geom: Geometry, friction: float | 
                 f'<position name="{name}_{joint}_act" joint="{name}_{joint}" kp="{HOLD_KP}" kv="{HOLD_KV}" '
                 f'forcerange="-{cap} {cap}" ctrlrange="{lo:.4f} {hi:.4f}"/>'
             )
-    fr = f"{friction:.4f} 0.02 0.001"
+    fr = f"{friction:.4f} 0.004 0.001"
     pairs = seam_pair_xml(seam_mu, pulp)
     c, r = geom.clavicle_pivot, geom.clavicle_m
     gc, gr = geom.glove_pivot, geom.glove_clavicle_m
@@ -638,7 +638,7 @@ def build_model(grip: Grip, body: BodyParams, geom: Geometry, friction: float | 
             contype="2" conaffinity="1" rgba="0.90 0.48 0.36 1" mass="0.004"/>
     </default>
     <default class="seam">
-      <geom type="sphere" size="{SEAM_BUMP_RADIUS_M}" friction="{seam_mu:.4f} 0.02 0.001" condim="4"
+      <geom type="sphere" size="{SEAM_BUMP_RADIUS_M}" friction="{seam_mu:.4f} 0.004 0.001" condim="4"
             solref="{CONTACT_SOLREF}" solimp="{CONTACT_SOLIMP}"
             contype="0" conaffinity="0" rgba="0.72 0.14 0.12 1" mass="1e-6"/>
     </default>
@@ -1645,7 +1645,7 @@ def simulate_delivery(
     probe: list | None = None,
     roll_start_s: float | None = None,
     roll_delay_s: float = 0.0,
-    carry_spin: str = "palm",
+    carry_spin: str = "zero",
     torque_scale: float = 1.0,
     roll_mode: str = "flex",
     model_hook=None,

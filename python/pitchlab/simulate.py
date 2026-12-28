@@ -245,12 +245,11 @@ def _finger_of_pad(name: str) -> str | None:
     return None
 
 
-# Node-seam solver. CONTACT_SOLIMP's width is 1 mm, larger than the seam, so
-# the backing keeps that soft pair (the adopted pitch). Nodes use a 0.08 mm
-# width so the measured 0.80 mm height can push a flank. Friction stays at
-# the Yamaguchi with-seam value. The width is assumed.
-SEAM_SOLIMP = "0.99 0.999 0.00008 0.5 2"
-SEAM_SOLREF = "0.002 1"
+# Node-seam solver. Backing and pulp nodes share the same seam pair so the
+# 0.90 mm NPB ridge is not a second, stiffer contact on the nodes alone.
+# Friction stays at the Yamaguchi with-seam value.
+SEAM_SOLIMP = "0.92 0.97 0.001 0.5 2"
+SEAM_SOLREF = "0.0024 1"
 
 
 def _pair(pad: str, seam: int, mu: float, solref: str, solimp: str, margin: float) -> str:
@@ -268,7 +267,7 @@ def seam_pair_xml(seam_mu: float, pulp: bool = True) -> str:
     for i in range(SEAM_COUNT):
         if i % SEAM_BACKING_STRIDE == 0:
             for pad in backing:
-                lines.append(_pair(pad, i, seam_mu, CONTACT_SOLREF, CONTACT_SOLIMP, 0.0004))
+                lines.append(_pair(pad, i, seam_mu, SEAM_SOLREF, SEAM_SOLIMP, 0.0004))
         if pulp:
             for finger in PULP_FINGERS:
                 for n in range(len(PULP_CENTERS)):
@@ -301,7 +300,7 @@ def _pulp_xml(name: str, belly_leather: bool = False) -> str:
             f'<joint name="{name}_pulp_{i:02d}" type="slide" axis="{axis[0]:.5f} {axis[1]:.5f} {axis[2]:.5f}" '
             f'range="{-PULP_TRAVEL_M:.5f} 0" limited="true" ref="0" '
             f'stiffness="{PULP_STIFFNESS_N_PER_M:.1f}" damping="{PULP_DAMPING:.3f}" armature="2e-5" '
-            f'solreflimit="0.001 1" solimplimit="0.99 0.999 0.00005 0.5 2"/>'
+            f'solreflimit="0.004 1" solimplimit="0.92 0.97 0.001 0.5 2"/>'
             f'<inertial pos="0 0 0" mass="{mass:.6f}" diaginertia="1e-8 1e-8 1e-8"/>'
             f'<geom class="pad" name="{name}_pad_{i:02d}" size="{PULP_NODE_RADIUS_M:.5f}" density="0" '
             f'contype="4" conaffinity="8"/>'
@@ -403,7 +402,7 @@ def build_model(grip: Grip, friction: float | None = None, pulp: bool = True, ba
     # MuJoCo's default pair friction is the pairwise maximum, so a seam geom
     # never wins against a pad at the leather coefficient. Seams are excluded
     # from automatic contact and paired explicitly at the with-seam coefficient.
-    fr = f"{friction:.4f} 0.02 0.001"
+    fr = f"{friction:.4f} 0.004 0.001"
     mount = _ensure_mount()
     pairs = seam_pair_xml(seam_mu, pulp)
     xml = f"""
@@ -423,7 +422,7 @@ def build_model(grip: Grip, friction: float | None = None, pulp: bool = True, ba
             contype="2" conaffinity="1" rgba="0.90 0.48 0.36 1" mass="0"/>
     </default>
     <default class="seam">
-      <geom type="sphere" size="{SEAM_BUMP_RADIUS_M}" friction="{seam_mu:.4f} 0.02 0.001" condim="4"
+      <geom type="sphere" size="{SEAM_BUMP_RADIUS_M}" friction="{seam_mu:.4f} 0.004 0.001" condim="4"
             solref="{CONTACT_SOLREF}" solimp="{CONTACT_SOLIMP}"
             contype="0" conaffinity="0" rgba="0.72 0.14 0.12 1" mass="1e-6"/>
     </default>
